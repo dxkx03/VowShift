@@ -41,6 +41,15 @@ function decodedPng(bytes) {
   return { width, height, pixels };
 }
 
+function visiblyChangedPixels(a, b) {
+  let count = 0;
+  for (let i = 0; i < a.length; i += 3) {
+    const delta = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+    if (delta > 30) count++;
+  }
+  return count;
+}
+
 test('the three preview assets contain the actual procedural renders', async () => {
   for (const scene of STUDIO_SCENES) {
     const options = { scene, seed: 0, width: 640, height: 400 };
@@ -61,15 +70,23 @@ test('varying the seed moves visible geometry while repeated frames keep the sam
     const again = decodedPng(await renderStudioFrame(options));
     assert.deepEqual(first.pixels, again.pixels);
     const varied = decodedPng(await renderStudioFrame({ ...options, seed: 8 }));
-    let visiblyChanged = 0;
-    for (let i = 0; i < first.pixels.length; i += 3) {
-      const delta = [0, 1, 2].reduce(
-        (n, c) => n + Math.abs(first.pixels[i + c] - varied.pixels[i + c]),
-        0,
-      );
-      if (delta > 30) visiblyChanged++;
+    assert.ok(visiblyChangedPixels(first.pixels, varied.pixels) > options.width * options.height * 0.04, scene);
+  }
+});
+
+test('both axes show distinct sides through full revolutions with a stationary backdrop', async () => {
+  for (const scene of STUDIO_SCENES) {
+    const width = 144, height = 90;
+    const frame = async view => decodedPng(await renderStudioFrame({ scene, seed: 3, width, height, view })).pixels;
+    const front = await frame();
+    assert.deepEqual(await frame({ yaw: 360, pitch: -720 }), front);
+    for (const [yaw, pitch] of [[90, 0], [180, 0], [0, 90], [0, 270]]) {
+      const turned = await frame({ yaw, pitch });
+      assert.ok(visiblyChangedPixels(front, turned) > width * height * 0.1, scene);
+      assert.deepEqual(turned.subarray(0, width * 3), front.subarray(0, width * 3));
+      assert.deepEqual(turned.subarray(-width * 3), front.subarray(-width * 3));
     }
-    assert.ok(visiblyChanged > options.width * options.height * 0.04, scene);
+    assert.deepEqual(await frame({ yaw: -30, pitch: -45 }), await frame({ yaw: 330, pitch: 315 }));
   }
 });
 
@@ -80,6 +97,9 @@ test('render dimensions and seed are bounded before buffer allocation', async ()
     { seed: 65536 },
     { seed: '2' },
     { seed: 1.5 },
+    { view: null },
+    { view: { yaw: Infinity, pitch: 0 } },
+    { view: { yaw: 0 } },
     { width: 0 },
     { width: 641 },
     { height: 401 },

@@ -56,9 +56,9 @@ export async function provisionPolicy({ client, ownerWallet, broadcasterWallet, 
   const rbac = new RuntimeRBAC(client, broadcasterWallet, account, chain);
   const signer = new MetaTransactionSigner(client, ownerWallet, account, chain);
   const specs = {
-    approve: action(tokenAbi, 'approve', token, 'CAPACITY_SETUP_APPROVE'),
-    bind: action(escrowAbi, 'restrictFundingTo', escrow, 'CAPACITY_BIND_PROVIDER'),
-    fund: action(escrowAbi, 'fundOffer', escrow, 'CAPACITY_FUND_OFFER'),
+    approve: action(tokenAbi, 'approve', token, 'VOWSHIFT_SETUP_APPROVE'),
+    bind: action(escrowAbi, 'restrictFundingTo', escrow, 'VOWSHIFT_BIND_PROVIDER'),
+    fund: action(escrowAbi, 'fundOffer', escrow, 'VOWSHIFT_FUND_OFFER'),
   };
 
   async function signed(target, handler, operation, selector, params) {

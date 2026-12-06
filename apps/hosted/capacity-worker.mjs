@@ -1,10 +1,12 @@
 import { getAddress, id, verifyTypedData } from 'ethers';
 import { dealId, marketDomain, offerTermsHash, offerTypes, reportTypes } from '../../packages/shared/protocol.mjs';
+import { currentStudioUrl } from '../../packages/shared/config.mjs';
 import { createProvider } from '../../services/provider/access.mjs';
 import { benchmarkManifest, benchmarkSpecHash, summarizeSamples } from '../../services/provider/benchmark.mjs';
 import { normalizeSlotId, ServiceError } from '../../services/provider/errors.mjs';
 import { runFixedJob } from '../../services/provider/workload.mjs';
 import { capacityChain } from './capacity-chain.mjs';
+import { authorizedUpload } from './upload-auth.mjs';
 
 const prefix = 'capacity-rights/runtime/v1/';
 // After a sold slot starts, transfers are frozen and escrow cannot close until its
@@ -70,13 +72,6 @@ async function body(req, limit) {
     return result;
   } catch { throw new ServiceError(400, 'Invalid JSON object'); }
 }
-async function authorized(req, secret) {
-  const header = req.headers.get('authorization') || '';
-  if (typeof secret !== 'string' || secret.length < 20 || !header.startsWith('Bearer ') || header.length > 2048) return false;
-  const [a, b] = await Promise.all([header.slice(7), secret].map(value => crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))));
-  const expected = new Uint8Array(b);
-  return new Uint8Array(a).reduce((sum, byte, i) => sum | (byte ^ expected[i]), 0) === 0;
-}
 
 export function r2AccessStore(bucket, root) {
   const path = (kind, key) => root + 'private/' + kind + '/' + id(String(key));
@@ -105,18 +100,22 @@ function parseConfig(value) {
   check(config.provider !== config.verifier, 400, 'Provider and verifier must use distinct addresses');
   return config;
 }
+function serviceEndpointMatches(endpoint, origin, path) {
+  // Offers signed before the Site rename retain their exact original service URL.
+  return endpoint === origin + path || currentStudioUrl(endpoint) === origin + path;
+}
 function termsMatch(config, terms, origin) {
   const endpoint = terms.providerEndpoint;
   return same(terms.provider, config.provider) && same(terms.verifier, config.verifier) &&
     same(terms.paymentToken, config.token) && terms.providerName === config.providerName &&
     terms.resaleAllowed === true && terms.benchmarkSpecHash === benchmarkSpecHash &&
-    [origin + '/provider', origin + '/provider-v2'].includes(endpoint);
+    ['/provider', '/provider-v2'].some(path => serviceEndpointMatches(endpoint, origin, path));
 }
 function validatedCandidate(config, origin, candidate) {
   const { offer, signature } = candidate;
   requireFields(offer, offerTypes.Offer.map(f => f.name));
   check(termsMatch(config, offer, origin), 409, 'Signed terms differ from the configured service');
-  const domain = marketDomain(config.chainId, config.market);
+  const domain = marketDomain(config.chainId, config.market, config.domainName ?? 'CapacityRights');
   let signer;
   try { signer = verifyTypedData(domain, offerTypes, offer, signature); } catch { /* invalid typed data */ }
   check(signer === config.provider, 400, 'Provider offer signature invalid');
@@ -130,7 +129,7 @@ function validatedCandidate(config, origin, candidate) {
 function fullyBonded(terms, bond) { return !bond.closed && bond.amount > 0n && bond.amount === BigInt(terms.bondAmount); }
 async function available(config, chain, origin, candidates, path) {
   const block = await chain.head();
-  const usable = candidates.filter(c => (!path || c.offer.providerEndpoint === origin + path) &&
+  const usable = candidates.filter(c => (!path || serviceEndpointMatches(c.offer.providerEndpoint, origin, path)) &&
     BigInt(c.offer.slotStart) > BigInt(block.timestamp) && BigInt(c.offer.expiry) >= BigInt(block.timestamp));
   const rows = await chain.listings(config, usable, block);
   return rows.filter(({ candidate, terms, bond }) =>
@@ -182,7 +181,7 @@ async function acceptReport(bucket, config, chain, origin, slotId, input) {
   check(typeof rawArtifact === 'string' && json(input.artifact) === rawArtifact && id(rawArtifact) === report.reportHash &&
     report.reportHash === input.reportHash && String(report.slotId) === slotId, 400, 'Report hash or slot mismatch');
   let signer;
-  try { signer = verifyTypedData(marketDomain(config.chainId, config.market), reportTypes, report, signature); } catch { /* invalid typed data */ }
+  try { signer = verifyTypedData(marketDomain(config.chainId, config.market, config.domainName ?? 'CapacityRights'), reportTypes, report, signature); } catch { /* invalid typed data */ }
   check(signer === config.verifier, 403, 'Invalid verifier signature');
   const block = await chain.head();
   const { terms } = await chain.offerAndBond(config, slotId, block, true);
@@ -217,7 +216,7 @@ export async function handleCapacityRequest(req, env = {}, options = {}) {
     check(bucket, 503, 'Private capacity storage unavailable');
     if (ingest) {
       check(req.method === 'PUT', 405, 'Use PUT for capacity ingestion');
-      check(await authorized(req, env.INGEST_TOKEN), 401, 'Operator authorization required');
+      check(await authorizedUpload(req, env.VOWSHIFT_INGEST_TOKEN, env.INGEST_TOKEN), 401, 'Operator authorization required');
       operatorAuthorized = true;
     }
     if (ingest && path === '/ingest/capacity/config') {
@@ -230,7 +229,7 @@ export async function handleCapacityRequest(req, env = {}, options = {}) {
       step('config-storage-read');
       const key = scope(next) + 'config.json', old = await object(bucket, key);
       step('config-storage-create');
-      if (old) check(json(old.data) === json(next), 409, 'Market is already bound to different role metadata');
+      if (old) check(json({ ...old.data, domainName: old.data.domainName ?? 'CapacityRights' }) === json(next), 409, 'Market is already bound to different role metadata');
       else check(await bucket.put(key, json(next), createCondition), 409, 'Role configuration changed; retry');
       step('config-storage-current');
       await bucket.put(prefix + 'current.json', json(next));
@@ -284,7 +283,7 @@ export async function handleCapacityRequest(req, env = {}, options = {}) {
           if (cached && cached.expires > now) return cached.slot;
         }
         const block = await chain.head(), row = await chain.offerAndBond(config, slotId, block, true);
-        check(termsMatch(config, row.terms, origin) && row.terms.providerEndpoint === origin + base &&
+        check(termsMatch(config, row.terms, origin) && serviceEndpointMatches(row.terms.providerEndpoint, origin, base) &&
           fullyBonded(row.terms, row.bond), 403, 'Slot is outside this funded provider service');
         const slot = { ...row.terms, owner: row.owner, ownershipVersion: row.ownershipVersion };
         if (BigInt(block.timestamp) >= slot.slotStart && BigInt(block.timestamp) < slot.slotEnd) {

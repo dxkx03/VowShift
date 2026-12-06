@@ -1,3 +1,4 @@
+import { currentStudioUrl } from '../../packages/shared/config.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, link, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -13,7 +14,8 @@ export { benchmarkManifest, benchmarkSpecHash, summarizeSamples };
 const expectedResult = runFixedJob();
 
 export function createHttpSampler(providerEndpoint) {
-  const endpoint = new URL(providerEndpoint.replace(/\/?$/, '/') + 'measurements/sample');
+  const currentEndpoint = currentStudioUrl(providerEndpoint);
+  const endpoint = new URL(currentEndpoint.replace(/\/?$/, '/') + 'measurements/sample');
   const sample = async (request, { signal } = {}) => {
     const response = await fetch(endpoint, {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -22,7 +24,7 @@ export function createHttpSampler(providerEndpoint) {
     if (!response.ok) throw new Error('Provider rejected sample (' + response.status + ')');
     return response.json();
   };
-  sample.providerEndpoint = new URL(providerEndpoint).href.replace(/\/$/, '');
+  sample.providerEndpoint = new URL(currentEndpoint).href.replace(/\/$/, '');
   return sample;
 }
 
@@ -51,7 +53,7 @@ async function takeSample(sample, request, budgetMs) {
 }
 
 // Call at or before the slot start. The verifier waits for real observation times.
-export async function measureSlot({ slotId, readSlot, chainId, marketAddress, signer, sample, clock = Date.now, sleep = delay }) {
+export async function measureSlot({ slotId, readSlot, chainId, marketAddress, domainName, signer, sample, clock = Date.now, sleep = delay }) {
   const idString = normalizeSlotId(slotId);
   const slot = await readSlot(idString);
   if (!slot) throw new ServiceError(404, 'Unknown slot');
@@ -59,7 +61,7 @@ export async function measureSlot({ slotId, readSlot, chainId, marketAddress, si
   if (verifier !== getAddress(slot.verifier)) throw new ServiceError(403, 'Verifier differs from the signed terms');
   if (slot.benchmarkSpecHash?.toLowerCase() !== benchmarkSpecHash) throw new ServiceError(409, 'Benchmark hash mismatch');
   if (sample.providerEndpoint && (!slot.providerEndpoint ||
-      new URL(slot.providerEndpoint).href.replace(/\/$/, '') !== sample.providerEndpoint)) {
+      new URL(currentStudioUrl(slot.providerEndpoint)).href.replace(/\/$/, '') !== sample.providerEndpoint)) {
     throw new ServiceError(409, 'Measurement endpoint differs from signed provider endpoint');
   }
   const start = Number(slot.slotStart) * 1000;
@@ -82,7 +84,7 @@ export async function measureSlot({ slotId, readSlot, chainId, marketAddress, si
       slotId: idString, sampleIndex: index, issuedAt,
       nonce: '0x' + randomBytes(32).toString('hex'),
     };
-    request.signature = await signer.signTypedData(sampleDomain(chainId, marketAddress), sampleTypes, request);
+    request.signature = await signer.signTypedData(sampleDomain(chainId, marketAddress, domainName), sampleTypes, request);
     const budget = Math.min(sampleTimeoutMs, scheduledAt + samplingIntervalMs - clock());
     if (budget <= 0) throw new ServiceError(409, 'Verifier authorization missed its sampling window');
     const result = await takeSample(sample, request, budget);
@@ -101,7 +103,7 @@ export async function measureSlot({ slotId, readSlot, chainId, marketAddress, si
     slotId: idString, benchmarkSpecHash, windowStart: artifact.windowStart, windowEnd: artifact.windowEnd,
     ...summarizeSamples(samples), reportHash, nonce: idString, expiry: String(slot.reportDeadline),
   };
-  const signature = await signer.signTypedData(marketDomain(chainId, marketAddress), reportTypes, report);
+  const signature = await signer.signTypedData(marketDomain(chainId, marketAddress, domainName), reportTypes, report);
   return { report, signature, artifact, rawArtifact, reportHash };
 }
 

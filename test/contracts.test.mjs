@@ -58,6 +58,9 @@ describe('reservation market and escrow on a local EVM', () => {
     market = await deploy(artifacts.ReservationMarket, token.target);
     escrow = new Contract(await market.escrow(), artifacts.BondEscrow.abi, issuer);
     domain = marketDomain(31337, market.target);
+    assert.equal((await market.eip712Domain()).name, domain.name);
+    assert.equal(await market.name(), 'Vowshift Reservation');
+    assert.equal(await token.name(), 'Vowshift Test Credit');
     for (const account of [provider, buyerA, buyerB, funder]) {
       await mined(token.mint(account.address, credits(100)));
       const spender = [provider, funder].includes(account) ? escrow.target : market.target;

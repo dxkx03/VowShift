@@ -1,6 +1,6 @@
 // Sepolia deployment and method sources are linked in services/agent/README.md.
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   AbiCoder,
@@ -21,6 +21,8 @@ import {
   ZeroHash,
 } from "ethers";
 import { normalize } from "viem/ens";
+import { stateRoot as base } from "../../scripts/evidence.mjs";
+import { currentStudioUrl, projectSetting } from "../../packages/shared/config.mjs";
 import { sharedFutureRfq, evaluateDiscoveredRfq } from "./ens-rfq.mjs";
 import { discoverOffers, ensClient, recordKeys, resolveAgent } from "./discovery.mjs";
 
@@ -67,8 +69,7 @@ const erc20Abi = [
   "function mint(address,uint256)",
 ];
 
-const base = resolve(process.env.CAPACITY_DATA_DIR || ".capacity-rights"),
-  keys = join(base, "keys");
+const keys = join(base, "keys");
 const [action, label, configPath] = process.argv.slice(2),
   rpc = process.env.ENS_SEPOLIA_RPC_URL || process.env.SEPOLIA_RPC_URL;
 if (
@@ -320,7 +321,7 @@ async function execute() {
     if ([canonical, alternate].some((value) => new URL(value).protocol !== "https:") || canonical === alternate)
       throw Error("Expected distinct working HTTPS provider URLs");
     const catalogAt = async (endpoint) => {
-      const result = await fetch(endpoint.replace(/\/$/, "") + "/offers", {
+      const result = await fetch(currentStudioUrl(endpoint).replace(/\/$/, "") + "/offers", {
         redirect: "error",
         signal: AbortSignal.timeout(12000),
       });
@@ -329,8 +330,9 @@ async function execute() {
       if (!Array.isArray(data.candidates)) throw Error("Expected public signed-offer catalog");
       return data.candidates.length;
     };
-    const scenario = process.env.CAPACITY_RUN_ID
-      ? await sharedFutureRfq(base, process.env.CAPACITY_RUN_ID, [canonical, alternate])
+    const runId = projectSetting("RUN_ID");
+    const scenario = runId
+      ? await sharedFutureRfq(base, runId, [canonical, alternate])
       : null;
     const discovered = async (expected) => {
       const observed = await discoverOffers({
@@ -342,7 +344,7 @@ async function execute() {
         throw Error("Fresh discovery returned an unexpected provider");
       return {
         ...observed.identities.provider,
-        discoveredCatalog: expected + "/offers",
+        discoveredCatalog: currentStudioUrl(expected) + "/offers",
         candidateCount: observed.candidates.length,
         ...(scenario ? { rfq: await evaluateDiscoveredRfq(scenario, rpc, parent, expected) } : {}),
         offers: observed.candidates.map((c) => ({

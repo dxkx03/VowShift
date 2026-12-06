@@ -84,7 +84,7 @@ export function createProvider({ chainId, marketAddress, providerAddress, readSl
     const challengeId = token();
     const expiresAt = Math.min(clock() + challengeTTL, Number(slot.slotEnd) * 1000);
     const message = [
-      'Authorize Capacity Rights workload access', 'Chain: ' + chainId, 'Market: ' + market,
+      'Authorize Vowshift workload access', 'Chain: ' + chainId, 'Market: ' + market,
       'Slot: ' + id, 'Wallet: ' + account, 'Ownership version: ' + slot.ownershipVersion,
       'Nonce: ' + challengeId, 'Expires (Unix ms): ' + expiresAt,
     ].join('\n');
@@ -134,8 +134,10 @@ export function createProvider({ chainId, marketAddress, providerAddress, readSl
       throw new ServiceError(403, 'Sample request is outside its scheduled interval');
     }
     const signed = { slotId: id, sampleIndex: index, issuedAt: time, nonce };
-    const signer = recover(() => verifyTypedData(sampleDomain(chainId, market), sampleTypes, signed, signature));
-    if (signer !== getAddress(slot.verifier)) throw new ServiceError(403, 'Invalid measurement operator');
+    // Previously deployed verifier services sign the original domain. Both share the same nonce store.
+    const verified = ['Vowshift', 'CapacityRights'].some(name =>
+      recover(() => verifyTypedData(sampleDomain(chainId, market, name), sampleTypes, signed, signature)) === getAddress(slot.verifier));
+    if (!verified) throw new ServiceError(403, 'Invalid measurement operator');
     const nonceKey = nonce.toLowerCase();
     if (!await store.reserve(nonceKey, { expiresAt: start + benchmarkManifest.samplingIntervalMs })) {
       throw new ServiceError(403, 'Sample request already used');

@@ -2,9 +2,11 @@ node_modules/
 .env
 .env.*
 !.env.example
-.capacity-rights/
+/.capacity-rights
+/.vowshift
 artifacts/
 *.log
 .DS_Store
 
 dist/
+/.vercel/

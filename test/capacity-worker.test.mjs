@@ -37,7 +37,7 @@ test('Node and worker use the committed source and match the reference SHA-256 b
 test('authenticated operator receives a safe stage when hosted RPC fetch fails', async () => {
   const provider = Wallet.createRandom().address, verifier = Wallet.createRandom().address;
   const config = { chainId: '11155111', market: provider, provider, verifier, providerName: 'provider.eth', verifierName: 'verifier.eth' };
-  const env = { BUCKET: memoryR2(), INGEST_TOKEN: 'private-test-operator-token' };
+  const env = { BUCKET: memoryR2(), INGEST_TOKEN: 'private-test-operator-token', VOWSHIFT_INGEST_TOKEN:'vowshift-operator-test-token' };
   const call = token => handleCapacityRequest(new Request('https://capacity.example/ingest/capacity/config', {
     method: 'PUT', body: JSON.stringify(config),
     headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
@@ -49,6 +49,7 @@ test('authenticated operator receives a safe stage when hosted RPC fetch fails',
     error: 'Capacity RPC connection failed',
     diagnostic: { stage: 'rpc-head', kind: 'TypeError', reason: 'invalid-receiver' },
   });
+  assert.equal((await call(env.VOWSHIFT_INGEST_TOKEN)).status,503);
 });
 
 test('Worker validates actual EVM listings, switches holder access, and serves only signed verifier reports', async t => {
@@ -73,7 +74,7 @@ test('Worker validates actual EVM listings, switches holder access, and serves o
   await (await token.connect(buyerB).approve(market.target, 9_000_000)).wait();
   const start = (await rpc.getBlock('latest')).timestamp + 60;
   let now = (start - 30) * 1000;
-  const url = 'https://capacity.example';
+  const url = 'https://vowshift.cherryhen515.chatgpt.site';
   const domain = marketDomain(chainId, market.target);
   const offer = {
     provider: issuer.address, providerName: 'provider.capacity.eth', machineClass: 'Controlled CPU', region: 'local',
@@ -81,7 +82,8 @@ test('Worker validates actual EVM listings, switches holder access, and serves o
     bondAmount: 8_000_000, availabilityThreshold: 9900, throughputThreshold: 9, paymentToken: token.target, resaleAllowed: true,
     verifier: verifier.address, expiry: start - 1, offerNonce: 1, reportDeadline: start + 120,
   };
-  const alt = { ...offer, offerNonce: 2, providerEndpoint: url + '/provider-v2' };
+  // This listing preserves the service URL signed before the Site hostname changed.
+  const alt = { ...offer, offerNonce: 2, providerEndpoint: 'https://capacity-rights-deal-room.cherryhen515.chatgpt.site/provider-v2' };
   const candidates = [];
   for (const o of [offer, alt]) {
     const signature = await issuer.signTypedData(domain, offerTypes, o);

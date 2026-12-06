@@ -1,5 +1,5 @@
 {
-  "name": "capacity-rights",
+  "name": "vowshift",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,6 +10,8 @@
     "compile": "node scripts/compile.mjs",
     "demo": "node scripts/demo.mjs",
     "start": "node --env-file-if-exists=.env scripts/serve.mjs",
+    "studio:deploy:sepolia": "node --env-file=.env scripts/deploy-studio.mjs",
+    "studio:verify": "node --env-file-if-exists=.env scripts/verify-studio.mjs",
     "test": "node --test test/*.mjs",
     "demo:testnet": "node --env-file-if-exists=.env scripts/demo.mjs --testnet",
     "verify": "node --env-file-if-exists=.env scripts/verify.mjs",
@@ -20,6 +22,7 @@
   "dependencies": {
     "@bloxchain/contracts": "^2.0.0",
     "@bloxchain/sdk": "^2.0.2",
+    "@hiero-ledger/sdk": "2.90.1",
     "@openzeppelin/contracts": "^5.4.0",
     "@x402/core": "^2.33.0",
     "@x402/express": "^2.33.0",

@@ -1,0 +1,123 @@
+{
+  "slotKey": "0x8b3def91da644613ea3df9fb364b85d50a5ec87d6c3549fc40c94321d2e975e7",
+  "chainId": 11155111,
+  "market": "0xc14221552a06670a7e47db65d8ca182Db2EdCb45",
+  "chain": {
+    "chainId": 11155111,
+    "slotKey": "0x8b3def91da644613ea3df9fb364b85d50a5ec87d6c3549fc40c94321d2e975e7",
+    "transactions": {
+      "reserve": {
+        "hash": "0xf97c908b820fe45b928f114312234f54abe76fb56a3b9db6bfcee0eece212251",
+        "blockNumber": 12283164,
+        "blockHash": "0x8d47f4f303d54793f78d3a252ae411617a36cba0637e38e672268a4324a45ae2"
+      },
+      "resell": {
+        "hash": "0xec26c559d8ee311a454d91339720a978bf9771d58eca0be74a5bfbbe3bfa4def",
+        "blockNumber": 12283168,
+        "blockHash": "0x7af7c6d57a293b823d5c53e629f56b97109fa6cd9b12f2661d65c3f44a0da0ca"
+      },
+      "settle": {
+        "hash": "0xc1f997d5e0a69efe8465a7bbf09189cdb952f2f48162df626b53862526e2cc69",
+        "blockNumber": 12283174,
+        "blockHash": "0x17b4740cbf1c7d9e2cfb0e80f72f29bea2fdded72880f899a52f1a2c3d46e828"
+      }
+    },
+    "providerIdentity": {
+      "name": "provider.vowshift.eth",
+      "address": "0xB5d5f2c99411ff8a4d5C8338fb56331c80Dec60b",
+      "blockNumber": 12283160
+    },
+    "version": 2,
+    "deployment": "vowshift",
+    "market": "0xc14221552a06670a7e47db65d8ca182Db2EdCb45",
+    "treasury": "0xad7b696DcF5D76Acc573c679a663DB075fC3bCF8",
+    "quote": {
+      "state": "confirmed",
+      "network": "hedera:testnet",
+      "slotKey": "0x8b3def91da644613ea3df9fb364b85d50a5ec87d6c3549fc40c94321d2e975e7",
+      "quote": {
+        "protocol": "vowshift/paid-render-quote/1",
+        "chainId": 11155111,
+        "market": "0xc14221552a06670a7e47db65d8ca182Db2EdCb45",
+        "slotKey": "0x8b3def91da644613ea3df9fb364b85d50a5ec87d6c3549fc40c94321d2e975e7",
+        "scene": "dune",
+        "seed": 0,
+        "providerName": "provider.vowshift.eth",
+        "provider": "0xB5d5f2c99411ff8a4d5C8338fb56331c80Dec60b",
+        "resolutionBlock": 12283160,
+        "priceRscUnits": "12000000",
+        "resaleRscUnits": "10000000",
+        "bondRscUnits": "8000000",
+        "frameCount": 4,
+        "deadlineMs": 4000,
+        "network": "hedera:testnet",
+        "payer": "0.0.11762724",
+        "payee": "0.0.11761653",
+        "amountTinybar": "1000000",
+        "view": {
+          "yaw": 30,
+          "pitch": 351
+        }
+      },
+      "transactionId": "0.0.7162784-1796572082-253610135",
+      "consensusTimestamp": "1796572096.978778104",
+      "amountTinybar": "1000000",
+      "payer": "0.0.11762724",
+      "payee": "0.0.11761653",
+      "commitment": "0x747e5a4e3395c45657205c777dc434ea139eabcf697807194ef38402321cf515",
+      "signer": "0x41a0Be8055cdd85cE49275eC0ac0983B527De589",
+      "signature": "0x6feb337540691fa78d0cc23edfd2a5520035afd497a0e3293c70adc62bdba3714d496ea03b9b67841e2e4e084520c8a439321c016bf72b3ec4b9c2eb40b295801b",
+      "explorerUrl": "https://hashscan.io/testnet/transaction/0.0.7162784-1796572082-253610135"
+    },
+    "governance": {
+      "account": "0xad7b696DcF5D76Acc573c679a663DB075fC3bCF8",
+      "factory": "0xd0B7fb73518a6F02A06213c909EcB9F410C48Da8",
+      "operationId": "4",
+      "amount": 8,
+      "unit": "RSC",
+      "hash": "0xf97c908b820fe45b928f114312234f54abe76fb56a3b9db6bfcee0eece212251",
+      "blockNumber": 12283164,
+      "quoteCommitment": "0x747e5a4e3395c45657205c777dc434ea139eabcf697807194ef38402321cf515"
+    },
+    "token": "0xA36093ec41e4997Db97294C2564B8DB01Cbf6a80",
+    "relayer": "0x23Adfc022a8002Da1C7bd11c0A981187A156bde5",
+    "verifier": "0x41a0Be8055cdd85cE49275eC0ac0983B527De589",
+    "provider": "0xB5d5f2c99411ff8a4d5C8338fb56331c80Dec60b",
+    "buyerA": "0xE134E563F45FffB50112D5e85b1d30F1aeF3305d",
+    "buyerB": "0x4cF798f816934B5b52F4859BdF9ad81D4B23F7A5",
+    "holder": "0x4cF798f816934B5b52F4859BdF9ad81D4B23F7A5",
+    "marketTokenBalance": 8
+  },
+  "frames": [
+    {
+      "index": 0,
+      "sha256": "32f11cd6f97b5d6199980ba8fbd129776299199058d7c0edb1a5e5b9691a0184",
+      "elapsedMs": 2327
+    },
+    {
+      "index": 1,
+      "sha256": "ae3185affec3349c193c4480e48d55ae098372414f5718de4b92744d57021406",
+      "elapsedMs": 6531
+    },
+    {
+      "index": 2,
+      "sha256": "fc6fe3fd29c35a1102aa7e72f1b6be79cb741376c40081cede89a7f599e39fcb",
+      "elapsedMs": 2028
+    },
+    {
+      "index": 3,
+      "sha256": "39a6f77c8f63e27ededade598e5fd64fdc4ed261992caeb0f7910b13ae009a9b",
+      "elapsedMs": 6929
+    }
+  ],
+  "settlement": {
+    "onTime": 2,
+    "totalFrames": 4,
+    "elapsedMs": 17815,
+    "measuredFps": 0.225,
+    "payout": 6.611282,
+    "refund": 1.388718,
+    "qualityBps": 4490,
+    "artifactCommitment": "0x99df1e5a7fdcbf3330d2f23ffd88f503160bdcb7b424cbeb9070c1be24c8e26c"
+  }
+}

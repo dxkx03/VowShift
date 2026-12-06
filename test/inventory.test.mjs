@@ -11,7 +11,7 @@ import { availableOffers, confirmedSlot, newBatch, readServiceSlot, recordFiles,
 test('live service discovers newly funded signed slots, follows resale and drops sold or expired inventory',async()=>{
   const chain=ganache.provider({logging:{quiet:true},miner:{timestampIncrement:0}, wallet:{totalAccounts:4}});
   const rpc=new BrowserProvider(chain,undefined,{cacheTimeout:-1,pollingInterval:10});
-  const dir=await mkdtemp(join(tmpdir(),'capacity-inventory-'));
+  const dir=await mkdtemp(join(tmpdir(),'vowshift-inventory-'));
   try {
     const [provider,a,b,v]=await rpc.listAccounts();
     const key=new Wallet(chain.getInitialAccounts()[provider.address.toLowerCase()].secretKey);

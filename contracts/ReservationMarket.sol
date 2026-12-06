@@ -30,7 +30,7 @@ contract ReservationMarket is ERC721, EIP712, ReentrancyGuard {
     event Resold(uint256 indexed slotId, address indexed seller, address indexed buyer, uint256 price);
     event SlotStarted(uint256 indexed slotId, address indexed beneficiary);
 
-    constructor(IERC20 token_) ERC721("Capacity Reservation", "SLOT") EIP712("CapacityRights", "1") {
+    constructor(IERC20 token_) ERC721("Vowshift Reservation", "SLOT") EIP712("Vowshift", "1") {
         require(address(token_).code.length != 0, "invalid payment token");
         token = token_;
         escrow = new BondEscrow(token_);

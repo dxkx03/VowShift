@@ -41,6 +41,22 @@ function rotate(m, x, y, z) {
   return [m[0] * x + m[1] * y + m[2] * z, m[3] * x + m[4] * y + m[5] * z, m[6] * x + m[7] * y + m[8] * z];
 }
 
+// Turn the whole sculpture about its origin, first around its upright axis
+// and then around the horizontal screen axis. The camera and lights stay put.
+function viewRotation(view) {
+  if (view === undefined) return null;
+  if (!Number.isFinite(view?.yaw) || !Number.isFinite(view?.pitch))
+    throw new RangeError('View angles must be finite degrees');
+  const radians = (degrees) => {
+    const turn = degrees % 360;
+    return (turn < 0 ? turn + 360 : turn) * Math.PI / 180;
+  };
+  const yaw = radians(view.yaw), pitch = radians(view.pitch);
+  if (!yaw && !pitch) return null;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  return [cy, 0, sy, sp * sy, cp, -sp * cy, -cp * sy, sp, cp * cy];
+}
+
 function lighting(x, y, z, m, pigment = 1) {
   const inv = 1 / (Math.hypot(x, y, z) || 1);
   x *= inv;
@@ -72,7 +88,7 @@ function lighting(x, y, z, m, pigment = 1) {
   ];
 }
 
-function framebuffer(width, height, scene, seed) {
+function framebuffer(width, height, scene, seed, turn) {
   const rgb = new Uint8Array(width * height * 3),
     depth = new Float32Array(width * height).fill(-Infinity);
   const scale = height / 3.52,
@@ -131,12 +147,14 @@ function framebuffer(width, height, scene, seed) {
       }
     }
   }
-  const project = (x, y, z, color) => [
+  const projectWorld = (x, y, z, color) => [
     originX + x * scale,
     originY - (cp * y - sp * z) * scale,
     sp * y + cp * z,
     ...color,
   ];
+  const project = turn ? (x, y, z, color) => projectWorld(...rotate(turn, x, y, z), color) : projectWorld;
+  const shade = turn ? (x, y, z, material, pigment) => lighting(...rotate(turn, x, y, z), material, pigment) : lighting;
   function triangle(a, b, c) {
     const ux = b[0] - a[0],
       uy = b[1] - a[1],
@@ -179,15 +197,19 @@ function framebuffer(width, height, scene, seed) {
         if (z <= depth[index]) continue;
         const wy = cp * y + sp * nz,
           wz = -sp * y + cp * nz;
+        // The ray normal is already in world space. Its inverse rotation
+        // locates the painted stripe on the sphere as the sculpture turns.
+        const tx = turn ? turn[0] * x + turn[3] * wy + turn[6] * wz : x;
+        const ty = turn ? turn[1] * x + turn[4] * wy + turn[7] * wz : wy;
         const pigment =
-          1 + texture * (Math.sin(wy * 144 + x * 2) * 0.03 + Math.sin(wy * 21 + x * 2) * 0.05);
+          1 + texture * (Math.sin(ty * 144 + tx * 2) * 0.03 + Math.sin(ty * 21 + tx * 2) * 0.05);
         const color = lighting(x, wy, wz, material, pigment);
         depth[index] = z;
         rgb.set(color, index * 3);
       }
     }
   }
-  return { rgb, project, triangle, sphere };
+  return { rgb, project, shade, triangle, sphere };
 }
 function torus(frame, center, major, minor, angles, material, segments = 92, sides = 26) {
   const m = rotation(...angles),
@@ -218,7 +240,7 @@ function torus(frame, center, major, minor, angles, material, segments = 92, sid
       }
       const n = rotate(m, cu * cv - su * tangent, su * cv + cu * tangent, sv);
       row.push(
-        frame.project(center[0] + x, center[1] + y, center[2] + z, lighting(...n, material, pigment)),
+        frame.project(center[0] + x, center[1] + y, center[2] + z, frame.shade(...n, material, pigment)),
       );
     }
     rows.push(row);
@@ -315,7 +337,7 @@ function crystal(frame, center, scale, angle) {
       y = -y;
       z = -z;
     }
-    const color = lighting(x, y, z, { ...clay.cobalt, color: facetColors[index % facetColors.length] });
+    const color = frame.shade(x, y, z, { ...clay.cobalt, color: facetColors[index % facetColors.length] });
     const vertices = [a, b, c].map((p, k) =>
       frame.project(
         ...p,
@@ -393,7 +415,7 @@ function dune(frame, t) {
             q[0] - 0.12,
             q[1] - 0.17,
             q[2],
-            lighting(...n, clay.amber, 0.9 + 0.12 * (j / 36)),
+            frame.shade(...n, clay.amber, 0.9 + 0.12 * (j / 36)),
           ),
         );
       }
@@ -457,7 +479,7 @@ async function encodePng(width, height, rgb) {
   return png;
 }
 
-export async function renderStudioFrame({ scene = 'orbit', seed = 0, width = 256, height = 160 } = {}) {
+export async function renderStudioFrame({ scene = 'orbit', seed = 0, width = 256, height = 160, view } = {}) {
   if (
     !STUDIO_SCENES.includes(scene) ||
     !Number.isInteger(seed) ||
@@ -471,9 +493,8 @@ export async function renderStudioFrame({ scene = 'orbit', seed = 0, width = 256
     height > 400
   )
     throw new RangeError('Choose a supported scene, variation and image size');
-  const frame = framebuffer(width, height, scene, seed);
-  // Consecutive seeds are successive poses for the four-frame playback.
-  // A visitor-selected variation starts the turntable at another position.
+  const frame = framebuffer(width, height, scene, seed, viewRotation(view));
+  // Consecutive seeds animate the sculpture independently of its viewing angle.
   const t = ((seed * 0.07310175) % 1) * TAU;
   if (scene === 'orbit') orbit(frame, t);
   else if (scene === 'prism') prism(frame, t);

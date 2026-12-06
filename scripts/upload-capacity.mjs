@@ -1,14 +1,15 @@
+import { projectSetting } from '../packages/shared/config.mjs';
 import { parseArgs } from 'node:util';
 import { availableOffers, inventoryContext } from './inventory.mjs';
 import { readRun, validRunId, json } from './evidence.mjs';
 
 const { values } = parseArgs({ options: { config: { type: 'boolean' }, inventory: { type: 'boolean' }, report: { type: 'string' } } });
 if (!values.config && !values.inventory && !values.report) throw new Error('Choose --config, --inventory, or --report <run ID>');
-const origin = new URL(process.env.CAPACITY_SITE_URL);
+const origin = new URL(projectSetting('SITE_URL'));
 if (origin.protocol !== 'https:' || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash) {
-  throw new Error('CAPACITY_SITE_URL must be the hosted HTTPS origin');
+  throw new Error('VOWSHIFT_SITE_URL must be the hosted HTTPS origin');
 }
-const secret = process.env.INGEST_TOKEN;
+const secret = process.env.VOWSHIFT_INGEST_TOKEN || process.env.INGEST_TOKEN;
 if (!secret || secret.length < 20) throw new Error('Private ingestion secret required');
 async function upload(path, data, market) {
   const url = new URL('/ingest/capacity/' + path, origin);

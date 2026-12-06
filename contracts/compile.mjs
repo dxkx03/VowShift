@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import solc from 'solc';
 
 const require = createRequire(import.meta.url);
-const sourceFiles = ['ReservationMarket.sol', 'BondEscrow.sol', 'TestPaymentToken.sol', 'Terms.sol'];
+const sourceFiles = ['ReservationMarket.sol', 'BondEscrow.sol', 'TestPaymentToken.sol', 'Terms.sol', 'RenderStudio.sol', 'GovernedRenderStudio.sol'];
 let compiled;
 
 export function compileContracts() {
@@ -27,7 +27,7 @@ export function compileContracts() {
   const errors = (output.errors ?? []).filter(issue => issue.severity === 'error');
   if (errors.length) throw new Error(errors.map(issue => issue.formattedMessage).join('\n'));
   compiled = {};
-  for (const name of ['ReservationMarket', 'BondEscrow', 'TestPaymentToken']) {
+  for (const name of ['ReservationMarket', 'BondEscrow', 'TestPaymentToken', 'RenderStudio', 'GovernedRenderStudio']) {
     const { abi, evm } = output.contracts[name + '.sol'][name];
     compiled[name] = { abi, bytecode: '0x' + evm.bytecode.object };
   }

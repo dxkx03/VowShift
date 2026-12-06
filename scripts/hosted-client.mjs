@@ -1,13 +1,14 @@
+import { currentStudioUrl } from '../packages/shared/config.mjs';
 import { getAddress } from 'ethers';
 import { benchmarkSpecHash } from '../services/verifier/index.mjs';
 import { json } from './evidence.mjs';
 
 export function hostedClient({ siteUrl, token, fetchImpl = fetch }) {
-  const site = new URL(siteUrl);
+  const site = new URL(currentStudioUrl(siteUrl));
   if (site.protocol !== 'https:' || site.username || site.password || site.search || site.hash || site.pathname !== '/') {
-    throw new Error('CAPACITY_SITE_URL must be the HTTPS origin of the operator-controlled Capacity Rights site.');
+    throw new Error('VOWSHIFT_SITE_URL must be the HTTPS origin of the operator-controlled Vowshift site.');
   }
-  if (!token || token.length < 20) throw new Error('Set the hosted site INGEST_TOKEN in the private environment.');
+  if (!token || token.length < 20) throw new Error('Set the hosted site VOWSHIFT_INGEST_TOKEN in the private environment.');
 
   async function request(url, payload) {
     const publishing = payload !== undefined;
@@ -24,9 +25,9 @@ export function hostedClient({ siteUrl, token, fetchImpl = fetch }) {
   }
   const publish = (path, payload) => request(new URL('/ingest/capacity/' + path, site), payload);
   async function prepare(identities) {
-    const provider = new URL(identities.provider.records.endpoint), verifier = new URL(identities.verifier.records.endpoint);
+    const provider = new URL(currentStudioUrl(identities.provider.records.endpoint)), verifier = new URL(currentStudioUrl(identities.verifier.records.endpoint));
     if ([provider, verifier].some(url => url.origin !== site.origin || url.search || url.hash || url.username || url.password)) {
-      throw new Error('Resolved agent endpoints must belong to the configured hosted Capacity Rights origin.');
+      throw new Error('Resolved agent endpoints must belong to the configured hosted Vowshift origin.');
     }
     const base = provider.pathname.replace(/\/$/, '');
     if (!['/provider', '/provider-v2'].includes(base) || verifier.pathname.replace(/\/$/, '') !== '/verifier') {
@@ -43,7 +44,7 @@ export function hostedClient({ siteUrl, token, fetchImpl = fetch }) {
     const identity = await request(new URL('/verifier/identity', site));
     if (identity.role !== 'verifier' || identity.name !== verifier.name || getAddress(identity.address) !== verifier.address ||
         getAddress(identity.market) !== getAddress(market) || String(identity.chainId) !== String(chainId) ||
-        identity.endpoint.replace(/\/$/, '') !== verifier.records.endpoint.replace(/\/$/, '')) {
+        currentStudioUrl(identity.endpoint).replace(/\/$/, '') !== currentStudioUrl(verifier.records.endpoint).replace(/\/$/, '')) {
       throw new Error('Hosted verifier identity differs from this market and its resolved ENS records.');
     }
   }

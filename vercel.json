@@ -1,0 +1,33 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "trailingSlash": false,
+  "installCommand": "",
+  "buildCommand": "node scripts/build-vercel.mjs",
+  "outputDirectory": "dist/vercel-studio",
+  "functions": {
+    "api/studio-session.mjs": { "maxDuration": 45 }
+  },
+  "headers": [
+    {
+      "source": "/:path*",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'" }
+      ]
+    }
+  ],
+  "rewrites": [
+    { "source": "/studio", "destination": "/studio.html" },
+    { "source": "/evidence", "destination": "/evidence.html" },
+    { "source": "/deal/:id(0x[0-9a-fA-F]{64})", "destination": "/evidence.html" },
+    { "source": "/api/studio/session", "destination": "/api/studio-session" },
+    { "source": "/api/studio/session/:operation+", "destination": "/api/studio-session?operation=:operation" },
+    { "source": "/api/studio/network", "destination": "https://vowshift.cherryhen515.chatgpt.site/api/studio/network" },
+    { "source": "/api/sponsors/:path+", "destination": "https://vowshift.cherryhen515.chatgpt.site/api/sponsors/:path+" },
+    { "source": "/api/status", "destination": "https://vowshift.cherryhen515.chatgpt.site/api/status" },
+    { "source": "/api/runs", "destination": "https://vowshift.cherryhen515.chatgpt.site/api/runs" },
+    { "source": "/api/runs/:path+", "destination": "https://vowshift.cherryhen515.chatgpt.site/api/runs/:path+" }
+  ]
+}

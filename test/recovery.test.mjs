@@ -14,7 +14,7 @@ test('recovered report binds original raw bytes, signer, market, slot and sample
   const rawArtifact = JSON.stringify(artifact), reportHash = id(rawArtifact);
   const report = {slotId:'1',windowStart:'100',windowEnd:'101',benchmarkSpecHash:offer.benchmarkSpecHash,
     nonce:'1',expiry:'120',measuredAvailability:10000,measuredThroughput:10,reportHash};
-  const signature = await key.signTypedData(marketDomain(run.chainId,market),reportTypes,report);
+  const signature = await key.signTypedData(marketDomain(run.chainId,market,'CapacityRights'),reportTypes,report);
   const original = {report,signature,artifact,rawArtifact,reportHash};
   assert.deepEqual(checkStoredReport(original,run,offer),original);
   for (const patch of [{rawArtifact:rawArtifact+' '},{artifact:{...artifact,samples:[]}},

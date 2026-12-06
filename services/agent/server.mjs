@@ -1,3 +1,4 @@
+import { projectSetting } from "../../packages/shared/config.mjs";
 import express from "express";
 import { Contract, getAddress, JsonRpcProvider, Wallet } from "ethers";
 import { mkdir, readFile } from "node:fs/promises";
@@ -55,6 +56,7 @@ export async function createAgentApp(config, { archivedScenario } = {}) {
       `function getOffer(uint256) view returns(tuple(${tuple}))`,
       "function state(uint256) view returns(uint8)",
       "function escrow() view returns(address)",
+      "function eip712Domain() view returns(bytes1 fields,string name,string version,uint256 chainId,address verifyingContract,bytes32 salt,uint256[] extensions)",
     ],
     provider,
   );
@@ -68,7 +70,8 @@ export async function createAgentApp(config, { archivedScenario } = {}) {
   async function loadCandidates(constraints) {
     const { candidates, identities } = archivedScenario || (await discover());
     const block = await provider.getBlock(archivedScenario?.blockNumber ?? "latest");
-    const offerSet = { chainId, marketAddress, now: block.timestamp };
+    const domainName = (await market.eip712Domain({ blockTag: block.number })).name;
+    const offerSet = { chainId, marketAddress, domainName, now: block.timestamp };
     const preliminary = evaluateOffers({ ...offerSet, constraints, candidates });
     const checks = await Promise.all(
       preliminary.ranked.map(async (c) => {
@@ -88,7 +91,7 @@ export async function createAgentApp(config, { archivedScenario } = {}) {
   const select = (decision, catalog, constraints) =>
     chooseOffer(decision, {
       model: config.model,
-      backend: config.backend || process.env.CAPACITY_MODEL,
+      backend: config.backend || projectSetting("MODEL"),
       baseUrl: config.ollamaUrl,
       context: { ...catalog, constraints },
       getNow: async () => (await provider.getBlock(archivedScenario?.blockNumber ?? "latest")).timestamp,

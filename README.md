@@ -1,14 +1,21 @@
-# VowShift
+# Vowshift
 
 A buyer can resell a time-bound compute reservation before it starts. The new owner gets the workload credential and becomes the beneficiary of a capped, prefunded performance bond. A verifier measures the agreed workload, signs the readings, and anyone can submit the report to escrow for settlement.
 
-[Try the render studio](https://capacity-rights-deal-room.cherryhen515.chatgpt.site/) · [Sepolia deal room](https://capacity-rights-deal-room.cherryhen515.chatgpt.site/evidence) · [Judge walkthrough](DEMO.md) · [Deployment evidence](DEPLOYMENTS.md)
+[Watch the narrated laptop and phone demo and try a fresh reservation](https://vowshift.vercel.app/studio?network=sepolia#demo) · [Sepolia deal room](https://vowshift.vercel.app/evidence) · [Judge walkthrough](DEMO.md) · [Deployment evidence](DEPLOYMENTS.md)
 
 ## Try the live studio
 
-Choose a scene and drag the artwork to change its pose. Reserve its slot as Buyer A and see the worker return a proof frame. Transfer the slot on one screen, or invite someone to accept it as Buyer B in another browser. Try A’s old pass after the sale. Use B’s pass to render a four-frame sequence and download a PNG. Choosing the congested queue adds a real wait to alternating frames. When the job finishes, settle the eight-credit bond against the measured delivery.
+Choose a scene and use **Reserve for 12 RSC**. The **Your reservation** panel follows one slot across Ethereum Sepolia and Hedera testnet. The studio manages the demo buyer accounts and pays the gas. [Open the live studio](https://vowshift.vercel.app/studio?network=sepolia)
 
-Each visitor operates a private session with studio credits. The hosted Worker enforces ownership and saves the session in R2. The public Sepolia deal room shows the separately executed smart-contract reservation. To run the studio locally, use `npm ci`, then `npm start` and open the printed address.
+1. **ENSv2 identifies the provider.** The Worker resolves the provider name at a specific block and checks that the wallet matches the render contract.
+2. **Hedera pays for this quote.** A sponsored buyer pays the team quote desk 0.010 test HBAR through x402 and Blocky402. The transfer memo contains the slot ID. After Mirror Node confirms the transfer, the studio signs the quote for the selected scene and records its commitment.
+3. **Bloxchain funds this bond.** A scoped role on the provider’s governed Account authorizes the studio market to lock 8 RSC from the Account. That same Sepolia transaction charges A 12 RSC, issues the render pass and records the paid quote commitment.
+4. **Sell, render and settle.** B pays A 10 RSC for the pass. A’s old credential stops working. B renders four PNGs, receives compensation for measured shortfalls and the treasury recovers unused bond. Use **Download deal receipt** for the ENS block, quote, HBAR transaction, governed funding and subsequent slot receipts.
+
+The test HBAR buyer and quote desk are team-operated. The studio uses a finite test HBAR budget and test ETH gas balance. A confirmed quote purchase and a funded reservation are separate network confirmations. Use the same tab to resume a pending reservation and reuse the original payment. A funded slot is open for 45 minutes. **Fast studio** uses offline demo credits for rehearsal.
+
+For a local preview, run `npm ci` and `npm start`. Use `npm start -- --sepolia` to run the local interface against the hosted studio and its gas sponsor. The deal room contains a separate recorded TCR reservation, including its governed funding and benchmark. [Judge walkthrough](DEMO.md) · [Hosted runtime](apps/hosted/README.md)
 
 ## Run a reservation
 
@@ -22,11 +29,11 @@ npm run verify
 npm start
 ```
 
-Open [the local evidence dashboard](http://127.0.0.1:4173/evidence). A fresh checkout starts with an empty deal room. The local run button can produce new evidence. Each run's public snapshot and local chain database are under the ignored `.capacity-rights/runs/` directory. `npm run verify -- <run-id>` independently checks the chain receipts, original signed offers, report signature, raw sample hash and balance changes at settlement.
+Open [the local evidence dashboard](http://127.0.0.1:4173/evidence). A fresh checkout starts with an empty deal room. The local run button can produce new evidence. Existing installations also recognize the original configuration names and data directory. Each run's public snapshot and local chain database are under the ignored `.vowshift/runs/` directory. `npm run verify -- <run-id>` independently checks the chain receipts, original signed offers, report signature, raw sample hash and balance changes at settlement.
 
 To exercise the full Bloxchain path locally, use `npm run demo -- --governed` and then `npm run verify`. This starts an Osaka-compatible Anvil node, deploys the published Bloxchain libraries and factory, mints a governed Account and locks each slot's bond through that Account. The Account's disallowed transaction produces a mined rejection. Its saved state can be reopened for verification. `npm run governance` runs a standalone policy proof.
 
-On a Mac with Apple Intelligence and the Swift Foundation Models framework available, `CAPACITY_MODEL=apple npm run demo -- --governed` lets the on-device model choose among eligible signed offers. The run records the selection mode, rationale and verified economics. A deterministic policy handles an unavailable model. The agent also supports a locally running Ollama model through `OLLAMA_MODEL`.
+On a Mac with Apple Intelligence and the Swift Foundation Models framework available, `VOWSHIFT_MODEL=apple npm run demo -- --governed` lets the on-device model choose among eligible signed offers. The run records the selection mode, rationale and verified economics. A deterministic policy handles an unavailable model. The agent also supports a locally running Ollama model through `OLLAMA_MODEL`.
 
 ## Run on a public testnet
 
@@ -44,6 +51,7 @@ To repeat the Hedera demonstration, use `node services/agent/demo-wallets.mjs` t
 | Component | Entry point | Responsibility |
 | --- | --- | --- |
 | Contracts | `contracts/ReservationMarket.sol`, `contracts/BondEscrow.sol` | Signed listings, full per-slot allocation, ERC-721 rights, primary and secondary payment, immutable beneficiary, verifier settlement and timeout fallback. |
+| Render studio | `contracts/RenderStudio.sol`, `apps/hosted/studio-session.mjs`, `apps/hosted/studio-chain.mjs` | Sponsored Sepolia purchases, ERC-721 ownership checks for rendering and RSC settlement from signed frame data. |
 | Provider | `services/provider/` | Wallet challenge, credential activation, holder/version check on each job, controlled SHA-256 workload and verifier-authenticated samples. |
 | Verifier | `services/verifier/` | Fixed sampling schedule, hash-checked results, raw artifact and signed EIP-712 report. |
 | Procurement | `services/agent/` | ENS discovery, signature and constraint checks, offer ranking, optional model selection, bounded payments and replay-safe RFQ receipts. |
@@ -51,11 +59,13 @@ To repeat the Hedera demonstration, use `node services/agent/demo-wallets.mjs` t
 | Dashboard | `apps/web/`, `apps/hosted/` | Deal timeline, signed offers, raw measurements, payout arithmetic, roles and agent ledger. |
 | Evidence | `scripts/demo.mjs`, `scripts/verify.mjs` | Capture public artifacts as actions occur and validate them independently against the chain. |
 
-For an existing testnet market, `node --env-file=.env scripts/seed.mjs` signs and funds new future slots. Use `--prepare-only` for signed intents for a governed funder, and `--resume <batch-id>` after interruption. To operate the Node implementation behind HTTPS, run `node --env-file=.env scripts/services.mjs provider` and `node --env-file=.env scripts/services.mjs verifier` in separate processes. The provider uses read-only RPC. Pass `CAPACITY_RUN_ID` or the explicit market, provider and verifier addresses to select the deployment.
+To deploy the general Vowshift catalog contracts on Ethereum Sepolia, run `node --env-file=.env scripts/deploy-market.mjs`. The deployment journal records the market, TCR and escrow addresses under the selected data directory’s `reservation-market/`.
+
+For an existing testnet market, `node --env-file=.env scripts/seed.mjs` signs and funds new future slots. Use `--prepare-only` for signed intents for a governed funder, and `--resume <batch-id>` after interruption. To operate the Node implementation behind HTTPS, run `node --env-file=.env scripts/services.mjs provider` and `node --env-file=.env scripts/services.mjs verifier` in separate processes. The provider uses read-only RPC. Pass `VOWSHIFT_RUN_ID` or the explicit market, provider and verifier addresses to select the deployment.
 
 ## Economics and trust
 
-The test payment token is TCR with six decimals. A primary sale pays the provider. On resale, B pays A atomically. At the slot's start all transfer paths freeze. Escrow pays the holder at that point and refunds the balance to the original bond funder. If the funded principal is a governed Account, its refund returns to that Account.
+The signed-offer market uses TCR with six decimals. A primary sale pays the provider. On resale, B pays A atomically. At the slot's start all transfer paths freeze. Escrow pays the holder at that point and refunds the balance to the original bond funder. If the funded principal is a governed Account, its refund returns to that Account.
 
 ```text
 q      = min(1, throughput / throughputThreshold) × availability

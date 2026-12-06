@@ -1,11 +1,17 @@
+import { projectSetting, publicStudioOrigin } from '../packages/shared/config.mjs';
 import { createServer } from 'node:http';
-import { existsSync, readFileSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { listRuns, readRun, stateRoot, validRunId } from './evidence.mjs';
 import { assetTypes, pageAsset } from '../apps/site-assets.mjs';
 import { createMemoryStudioBucket, handleStudioRequest } from '../apps/hosted/studio-session.mjs';
+import { studioNetwork } from '../apps/hosted/studio-network.mjs';
+import { handleSponsorRequest } from '../apps/hosted/sponsor-actions.mjs';
+import { judgeFilm, serveJudgeFilm } from '../apps/hosted/judge-film.mjs';
 
 const webRoot = new URL('../apps/web/', import.meta.url);
 const evidence = name => {
@@ -13,7 +19,7 @@ const evidence = name => {
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
 };
 
-export function createDashboard({host='127.0.0.1',readOnly=false} = {}) {
+export function createDashboard({host='127.0.0.1',readOnly=false,studioOrigin} = {}) {
   let activeRun = null;
   const studioEnv = { BUCKET: createMemoryStudioBucket() };
   const canRun = ['localhost','127.0.0.1','::1'].includes(host) && !readOnly;
@@ -25,13 +31,41 @@ export function createDashboard({host='127.0.0.1',readOnly=false} = {}) {
     };
     try {
       const path = new URL(req.url,'http://localhost').pathname;
+      if (path === judgeFilm.path) {
+        const url = new URL('../demo/' + judgeFilm.file, import.meta.url);
+        const request = new Request('http://localhost' + path, { method: req.method, headers: req.headers });
+        const reply = await serveJudgeFilm(request, async (head, range) => {
+          const info = await stat(url).catch(error => { if (error.code !== 'ENOENT') throw error; });
+          if (!info || info.size !== judgeFilm.size) return null;
+          if (head) return info;
+          const options = range ? { start: range.offset, end: range.offset + range.length - 1 } : {};
+          return { size: info.size, body: Readable.toWeb(createReadStream(url, options)) };
+        });
+        res.writeHead(reply.status, Object.fromEntries(reply.headers));
+        if (!reply.body) return res.end();
+        try { await pipeline(Readable.fromWeb(reply.body),res); }
+        catch (error) { if (!res.destroyed) throw error; }
+        return;
+      }
+      if (path.startsWith('/api/sponsors/')) {
+        const result = await handleSponsorRequest(new Request(new URL(path,'http://localhost'), { method:req.method }));
+        return send(result.status,await result.json());
+      }
+      if (!studioOrigin && path === '/api/studio/network' && req.method === 'GET') return send(200,studioNetwork(studioEnv));
       if (path.startsWith('/api/studio/')) {
-        const init = { method: req.method, headers: req.headers };
+        const local = new URL(req.url,'http://' + req.headers.host);
+        const headers = new Headers(req.headers);
+        if (studioOrigin) {
+          if (headers.has('origin') && headers.get('origin') !== local.origin) return send(403,{error:'Use the studio on this origin.'});
+          for (const key of [...headers.keys()]) if (!['content-type','authorization'].includes(key)) headers.delete(key);
+        }
+        const init = { method: req.method, headers, redirect:'manual' };
         if (!['GET','HEAD'].includes(req.method)) Object.assign(init, { body: Readable.toWeb(req), duplex:'half' });
-        const request = new Request(new URL(req.url,'http://' + req.headers.host), init);
-        const response = await handleStudioRequest(request,studioEnv);
+        const request = new Request(studioOrigin ? new URL(path,studioOrigin) : local, init);
+        const response = studioOrigin ? await fetch(request) : await handleStudioRequest(request,studioEnv);
         if (!response) return send(404,{error:'Studio route unavailable'});
-        res.writeHead(response.status,Object.fromEntries(response.headers));
+        res.writeHead(response.status,{'content-type':response.headers.get('content-type') || 'application/json',
+          'cache-control':'private, no-store','x-content-type-options':'nosniff'});
         return res.end(Buffer.from(await response.arrayBuffer()));
       }
       if (req.method === 'POST' && path === '/api/local-demo') {
@@ -88,7 +122,13 @@ export function createDashboard({host='127.0.0.1',readOnly=false} = {}) {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const host = process.env.HOST || '127.0.0.1', port = Number(process.env.PORT || 4173);
-  const server = createDashboard({host,readOnly:process.env.READ_ONLY === '1'});
+  let studioOrigin;
+  if (process.argv.includes('--sepolia')) {
+    if (!['localhost','127.0.0.1','::1'].includes(host)) throw Error('The local sponsored studio runs on loopback.');
+    studioOrigin = new URL(projectSetting('SITE_URL') || publicStudioOrigin);
+    if (studioOrigin.protocol !== 'https:' || studioOrigin.username || studioOrigin.password) throw Error('Set VOWSHIFT_SITE_URL to the trusted HTTPS studio origin.');
+  }
+  const server = createDashboard({host,readOnly:process.env.READ_ONLY === '1',studioOrigin});
   server.on('error', error => {console.error(error.message);process.exitCode=1;});
-  server.listen(port,host,() => console.log('Capacity Rights dashboard listening on http://' + host + ':' + server.address().port));
+  server.listen(port,host,() => console.log('Vowshift dashboard listening on http://' + host + ':' + server.address().port));
 }

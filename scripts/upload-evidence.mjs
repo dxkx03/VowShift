@@ -2,15 +2,16 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { publicEvidence, publicRunId } from "../apps/hosted/schema.mjs";
+import { projectSetting } from "../packages/shared/config.mjs";
 import { listRuns, readRun, stateRoot } from "./evidence.mjs";
 const { values } = parseArgs({
   options: { run: { type: "string" }, governance: { type: "boolean" }, ledger: { type: "boolean" }, discovery: { type: "boolean" } },
 });
-const base = new URL(process.env.CAPACITY_SITE_URL);
+const base = new URL(projectSetting("SITE_URL"));
 if (base.protocol !== "https:" || base.username || base.password || base.search || base.hash)
-  throw Error("CAPACITY_SITE_URL must be a public HTTPS origin");
-const token = process.env.INGEST_TOKEN;
-if (!token || token.length < 20) throw Error("Set INGEST_TOKEN in the private environment");
+  throw Error("VOWSHIFT_SITE_URL must be a public HTTPS origin");
+const token = process.env.VOWSHIFT_INGEST_TOKEN || process.env.INGEST_TOKEN;
+if (!token || token.length < 20) throw Error("Set VOWSHIFT_INGEST_TOKEN in the private environment");
 const jobs = [];
 if (values.run) {
   const id = values.run === "latest" ? listRuns().find((r) => r.status === "settled")?.id : values.run;

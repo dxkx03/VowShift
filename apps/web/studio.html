@@ -6,22 +6,24 @@
     <meta name="theme-color" content="#131612" />
     <meta
       name="description"
-      content="Book a render slot, trade its access pass and turn real compute into a finished set of frames."
+      content="Book CPU time on Vowshift’s render worker, sell the reservation, and use the new holder’s pass to render four frames."
     />
-    <title>Render studio · Capacity Rights</title>
+    <title>Render studio · Vowshift</title>
     <link rel="stylesheet" href="/studio.css" />
+    <link rel="stylesheet" href="/sponsors.css" />
     <script type="module" src="/studio.js"></script>
+    <script type="module" src="/studio-sponsors.js"></script>
   </head>
   <body>
     <a class="skip" href="#controls">Skip to studio controls</a>
     <header class="masthead">
       <div class="shell mast-inner">
-        <a class="brand" href="/" aria-label="Capacity Rights home"
-          ><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Capacity Rights</a
+        <a class="brand" href="/" aria-label="Vowshift home"
+          ><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Vowshift</a
         >
         <nav aria-label="Workspace">
           <a class="active-nav" href="/studio" aria-current="page">Render studio</a
-          ><a href="/evidence">Sepolia deal <span aria-hidden="true">↗</span></a>
+          ><a href="#sponsors">Sponsors</a><a href="/evidence">Past deals</a>
         </nav>
       </div>
     </header>
@@ -29,10 +31,35 @@
       <div class="intro">
         <div>
           <h1>Render studio<span>.</span></h1>
-          <p>Choose a scene, sell its compute slot, and see whose pass can render it.</p>
+          <p>Book time on the Vowshift team’s CPU render worker. Sell the slot to Buyer B and see whose pass can turn the scene into four images.</p>
         </div>
-        <div class="session-kind"><i aria-hidden="true"></i> Demo credits · No wallet required</div>
+        <div class="session-kind"><i aria-hidden="true"></i><span id="network-status">Checking session network…</span></div>
       </div>
+      <details class="demo-film" id="demo">
+        <summary>
+          <span class="film-thumb" aria-hidden="true"><span class="film-play"></span></span>
+          <span class="film-heading"><strong>Watch the judge demo</strong><span>A sells the booking from a laptop. B uses a phone to render four frames on the same CPU worker.</span></span>
+          <span class="film-meta">Narrated <span>· 4:29</span></span>
+        </summary>
+        <div class="film-body">
+          <video id="judge-film" controls playsinline preload="none" poster="/judge-film-poster.png"
+            width="1920" height="1080" aria-label="Narrated Vowshift demo with Buyer A on a laptop and Buyer B on a phone">
+            <source src="/media/judge-demo.mp4" type="video/mp4" />
+          </video>
+          <div class="film-next">
+            <div>
+              <a class="film-try" id="try-demo" href="/studio?network=sepolia#controls" target="_blank"
+                rel="noopener noreferrer" aria-describedby="demo-next-step">Try a fresh reservation</a>
+              <p id="demo-next-step">Open a new tab, choose a scene and reserve it on Sepolia.</p>
+            </div>
+            <a class="film-file" href="/media/judge-demo.mp4">Open MP4</a>
+          </div>
+        </div>
+      </details>
+      <section id="live-sponsors" class="live-sponsors" aria-labelledby="live-sponsors-title" hidden>
+        <div class="deal-bar"><h2 id="live-sponsors-title">Your reservation</h2><button type="button" id="export-deal" hidden>Download deal receipt</button></div>
+        <ol id="sponsor-steps" aria-live="polite"></ol>
+      </section>
       <div class="workbench">
         <section class="viewer panel" id="viewer" aria-labelledby="viewport-title">
           <div class="viewport-bar">
@@ -60,7 +87,7 @@
               width="640"
               height="400"
               draggable="false"
-            /><span class="turn-hint" id="turn-hint">Drag to turn</span>
+            /><span class="turn-hint" id="turn-hint">Drag to rotate</span>
             <div class="screen-caption">
               <div class="caption-kicker" id="caption-kicker">Selected scene</div>
               <h2 id="art-title">Jade orbit</h2>
@@ -75,6 +102,10 @@
               Download PNG <span aria-hidden="true">↓</span>
             </button>
           </div>
+          <dl class="access-results" id="access-results" aria-label="Render access after resale" hidden>
+            <div><dt>Buyer A’s old pass</dt><dd id="old-pass-result"></dd></div>
+            <div><dt>Buyer B’s render pass</dt><dd id="buyer-render-result"></dd></div>
+          </dl>
         </section>
         <aside class="console panel" id="controls" aria-labelledby="control-title" tabindex="-1">
           <div class="console-top">
@@ -82,20 +113,55 @@
             ><span class="mono stage-count" id="stage-count">01 / 04</span>
           </div>
           <ol class="steps" aria-label="Session progress" id="steps"></ol>
+          <div id="network-choice" class="network-choice" hidden>
+            <label for="network-select">Session network</label>
+            <select id="network-select"><option value="sepolia">Ethereum Sepolia</option><option value="studio">Fast studio</option></select>
+          </div>
           <div id="action-panel" class="action-panel">
             <h2 id="control-title">Reserve the slot</h2>
-            <p>Reserve a spot on the render worker as Buyer A.</p>
+            <p>Reserve the selected scene as Buyer A. The worker has four seconds to deliver each frame.</p>
           </div>
           <div id="problem" class="problem" role="alert" hidden></div>
           <div id="action-buttons" class="action-buttons">
             <noscript>Enable JavaScript to operate the render studio.</noscript>
           </div>
+          <div id="chain-evidence" aria-live="polite"></div>
           <div id="credit-drawer"></div>
         </aside>
         <section id="media-tray" class="media-tray" aria-label="Scene library"></section>
       </div>
+      <section class="sponsors" id="sponsors" aria-labelledby="sponsors-heading">
+        <h2 id="sponsors-heading">Explore the integrations</h2>
+        <div class="sponsor-choices" aria-label="Choose an integration">
+          <button type="button" data-desk="ens" aria-controls="sponsor-desk" aria-expanded="false">
+            <span class="sponsor-tool">ENSv2</span><strong>Find the provider</strong>
+          </button>
+          <button type="button" data-desk="bloxchain" aria-controls="sponsor-desk" aria-expanded="false">
+            <span class="sponsor-tool">ParticleCS · Bloxchain</span><strong>Test the treasury guard</strong>
+          </button>
+          <button type="button" data-desk="hedera" aria-controls="sponsor-desk" aria-expanded="false">
+            <span class="sponsor-tool">Hedera · x402</span><strong>Trace the agent’s fee</strong>
+          </button>
+        </div>
+        <div id="sponsor-desk" class="sponsor-desk" hidden>
+          <div class="sponsor-toolbar">
+            <span id="sponsor-scope"></span>
+            <button id="sponsor-close" type="button" aria-label="Close sponsor walkthrough">Close</button>
+          </div>
+          <div class="sponsor-content">
+            <div class="sponsor-question">
+              <h3 id="sponsor-title"></h3>
+              <p id="sponsor-description"></p>
+              <p class="sponsor-method"><a id="sponsor-tool-link" target="_blank" rel="noopener noreferrer"></a></p>
+              <div id="sponsor-actions" class="sponsor-actions"></div>
+            </div>
+            <div id="sponsor-outcome" class="sponsor-outcome" aria-live="polite"></div>
+          </div>
+          <div class="sponsor-bottom"><span id="sponsor-step"></span><button id="sponsor-next" type="button"></button></div>
+        </div>
+      </section>
       <div class="studio-foot">
-        <span>Studio sessions use demo credits and a live CPU renderer.</span
+        <span>Sepolia sessions use test tokens, sponsored gas and a live CPU renderer.</span
         ><a href="/evidence">Explore the verified testnet deal <span aria-hidden="true">↗</span></a>
       </div>
       <div class="mobile-controls" id="mobile-controls" hidden>

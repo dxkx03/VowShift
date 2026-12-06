@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 export async function appleSelection(candidates) {
   if (process.platform !== 'darwin') throw new Error('Apple Foundation Models requires macOS.');
-  const moduleCache = join(tmpdir(), 'capacity-rights-swift-modules');
+  const moduleCache = join(tmpdir(), 'vowshift-swift-modules');
   await mkdir(moduleCache,{ recursive:true, mode:0o700 });
   // The subprocess receives only the OS environment needed for the Swift system
   // runtime. API credentials and wallet roles remain in the parent process.

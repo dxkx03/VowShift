@@ -8,7 +8,7 @@ if(process.argv.length!==3 || !['provider','verifier'].includes(mode)) throw new
 const ctx=await inventoryContext();
 let server;
 try {
-  const common={chainId:ctx.chainId,marketAddress:ctx.marketAddress,providerAddress:ctx.providerAddress,readSlot:id=>readServiceSlot(ctx,id)};
+  const common={chainId:ctx.chainId,domainName:ctx.domainName,marketAddress:ctx.marketAddress,providerAddress:ctx.providerAddress,readSlot:id=>readServiceSlot(ctx,id)};
   if(mode==='provider') {
     server=createProviderServer(createProvider(common),{getOffers:()=>availableOffers(ctx)});
   } else {

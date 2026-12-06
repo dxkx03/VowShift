@@ -7,6 +7,7 @@ const abi = new Interface([
   'function escrow() view returns(address)', 'function token() view returns(address)',
   'function market() view returns(address)', 'function symbol() view returns(string)',
   'function decimals() view returns(uint8)', 'function state(uint256) view returns(uint8)',
+  'function eip712Domain() view returns(bytes1 fields,string name,string version,uint256 chainId,address verifyingContract,bytes32 salt,uint256[] extensions)',
   'function bonds(uint256) view returns(address funder,uint256 amount,bool closed)',
   'function ownerOf(uint256) view returns(address)', 'function ownershipVersion(uint256) view returns(uint256)',
   'function getOffer(uint256) view returns(tuple(' + tuple + '))',
@@ -18,7 +19,7 @@ const publicRpcs = {
 
 // Each request reads all of its contract state at the same numbered block.
 export function capacityChain(chainId, env, fetcher) {
-  const endpoint = env.CAPACITY_RPC_URL || env.SEPOLIA_RPC_URL || publicRpcs[chainId];
+  const endpoint = env.VOWSHIFT_RPC_URL || env.CAPACITY_RPC_URL || env.SEPOLIA_RPC_URL || publicRpcs[chainId];
   if (!publicRpcs[chainId] || !endpoint) throw new ServiceError(503, 'Capacity RPC not configured for this testnet');
   async function rpc(calls) {
     const requests = calls.map(([method, params], index) => ({ jsonrpc: '2.0', id: index + 1, method, params }));
@@ -77,14 +78,18 @@ export function capacityChain(chainId, env, fetcher) {
     step('rpc-head');
     const block = await head();
     step('rpc-market-addresses');
-    const [escrow, token] = await reads(block, [[market, 'escrow'], [market, 'token']]);
+    const [escrow, token, domain] = await reads(block, [[market, 'escrow'], [market, 'token'], [market, 'eip712Domain']]);
+    if (domain.fields !== '0x0f' || !['Vowshift', 'CapacityRights'].includes(domain.name) || domain.version !== '1' ||
+        domain.chainId !== BigInt(chainId) || getAddress(domain.verifyingContract) !== market || domain.extensions.length) {
+      throw new ServiceError(409, 'Unrecognized reservation market signing domain');
+    }
     step('rpc-escrow-token');
     const [bound, escrowToken, symbol, decimals] = await reads(block,
       [[escrow, 'market'], [escrow, 'token'], [token, 'symbol'], [token, 'decimals']]);
     if (getAddress(bound) !== market || getAddress(escrowToken) !== getAddress(token) || symbol !== 'TCR' || decimals !== 6n) {
       throw new ServiceError(409, 'Market, escrow, and TCR test token do not match');
     }
-    return { escrow, token };
+    return { escrow, token, domainName: domain.name };
   }
   async function state(config, slotId, block) {
     return Number((await reads(block, [[config.market, 'state', [slotId]]]))[0]);

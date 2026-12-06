@@ -84,7 +84,7 @@ export async function localNetwork({ dir, ownerKey = generatePrivateKey() } = {}
   const stateArgs = dir ? ['--dump-state', join(dir, 'anvil-state.json'), '--preserve-historical-states'] : [];
   const { close, endpoint } = await startAnvil(stateArgs);
   try {
-    const chain = defineChain({ id: 31338, name: 'Capacity Rights local governance',
+    const chain = defineChain({ id: 31338, name: 'Vowshift local governance',
       nativeCurrency: sepolia.nativeCurrency, rpcUrls: { default: { http: [endpoint] } } });
     const owner = privateKeyToAccount(ownerKey);
     const [broadcaster, recovery] = Array.from({ length: 2 }, () => privateKeyToAccount(generatePrivateKey()));
@@ -125,9 +125,9 @@ export async function reopenGovernedLocal(dir) {
   return { rpc, close: async () => { rpc.destroy(); await server.close(); } };
 }
 
-export async function publicNetwork() {
+export async function publicNetwork({ broadcasterKey = process.env.BLOX_BROADCASTER_KEY } = {}) {
   const { SEPOLIA_RPC_URL: endpoint, TESTNET_DEPLOYER_KEY: ownerKey,
-    BLOX_BROADCASTER_KEY: broadcasterKey, BLOX_RECOVERY_ADDRESS: recovery } = process.env;
+    BLOX_RECOVERY_ADDRESS: recovery } = process.env;
   if (!endpoint || !ownerKey || !broadcasterKey || !recovery) {
     throw new Error('Set SEPOLIA_RPC_URL, TESTNET_DEPLOYER_KEY, BLOX_BROADCASTER_KEY, and BLOX_RECOVERY_ADDRESS');
   }

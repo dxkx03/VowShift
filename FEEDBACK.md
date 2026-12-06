@@ -1,4 +1,4 @@
-# Capacity Rights integration feedback for ParticleCS
+# Vowshift integration feedback for ParticleCS
 
 We used `@bloxchain/sdk` 2.0.2 and `@bloxchain/contracts` 2.0.0 to put a provider's test credits into reservation escrow. The local command deploys the published libraries, links the supplied BasicAccount bytecode, deploys BasicFactory, and uses the SDK to mint and operate its clone. The test uses Anvil's Osaka EVM because the package's artifact manifest identifies Osaka as the compilation target.
 
@@ -6,7 +6,7 @@ We used `@bloxchain/sdk` 2.0.2 and `@bloxchain/contracts` 2.0.0 to put a provide
 
 Run `node scripts/governance.mjs` after `npm ci`. The owner, broadcaster and recovery addresses are distinct. The owner signs typed requests and a separate broadcaster submits them. The Account binds its funding to one provider and approves exactly 8 TCR for one escrow deposit. It removes both setup targets from its allowlists before the demo issuer credits the treasury. A subsequent authorized `fundOffer` locks the full bond in escrow. Changing only the call target yields a mined reverted transaction. Its preflight decodes to `TargetNotWhitelisted` with the rejected target and funding selector. The already-funded bond stays open.
 
-The command writes actual receipts, event logs, the signed offer and both transaction hashes to `.capacity-rights/governance.json`. A local run uses chain ID 31338 and an isolated governance-only slot. Rerunning starts a fresh node. Local receipts carry their network label and have no public explorer URL.
+The command writes actual receipts, event logs, the signed offer and both transaction hashes to `.vowshift/governance.json`. A local run uses chain ID 31338 and an isolated governance-only slot. Rerunning starts a fresh node. Local receipts carry their network label and have no public explorer URL.
 
 ## SDK experience
 
@@ -17,7 +17,7 @@ The command writes actual receipts, event logs, the signed offer and both transa
 
 ## Public testnet run
 
-Use a deployed Capacity Rights market and a fresh provider-signed offer on Ethereum Sepolia or Base Sepolia. Put the JSON object `{ "market": "...", "offer": { ... }, "signature": "..." }` in the file named by `BLOX_OFFER_FILE`. The offer must include all fields from `packages/shared/protocol.mjs`, allow time for policy configuration before its expiry, and use a fresh provider nonce. The deployer must be the issuer of the market's TCR test token.
+Use a deployed Vowshift market and a fresh provider-signed offer on Ethereum Sepolia or Base Sepolia. Put the JSON object `{ "market": "...", "offer": { ... }, "signature": "..." }` in the file named by `BLOX_OFFER_FILE`. The offer must include all fields from `packages/shared/protocol.mjs`, allow time for policy configuration before its expiry, and use a fresh provider nonce. The deployer must be the issuer of the market's TCR test token.
 
 Set `SEPOLIA_RPC_URL`, `TESTNET_DEPLOYER_KEY` (owner), `BLOX_BROADCASTER_KEY` and `BLOX_RECOVERY_ADDRESS` in a private environment file. Fund the owner and broadcaster with testnet gas. Run `node --env-file=.env scripts/governance.mjs --testnet`. The script resolves the official network catalog, uses its implementation and mint gas settings, and verifies factory lineage and ownership. Public receipts include explorer links. Each invocation provisions a fresh provider treasury.
 

@@ -1,5 +1,9 @@
 import { publicEvidence, publicRunId } from "./schema.mjs";
+import { studioNetwork } from "./studio-network.mjs";
+import { handleSponsorRequest } from "./sponsor-actions.mjs";
 import { assetTypes, pageAsset } from "../site-assets.mjs";
+import { judgeFilm, playHostedFilm, uploadJudgeFilm } from "./judge-film.mjs";
+import { authorizedUpload } from "./upload-auth.mjs";
 const prefix = "capacity-rights/v1/";
 const maxBytes = 4 * 1024 * 1024;
 const safeHeaders = {
@@ -16,17 +20,6 @@ function send(body, status = 200, type = "application/json", extra = {}) {
 const failure = (status, msg) => send({ error: msg }, status);
 const summary = ({ id, network, status, createdAt, dealId }) => ({ id, network, status, createdAt, dealId });
 
-async function authorized(req, token) {
-  if (!token || token.length < 20) return false;
-  const auth = req.headers.get("authorization") || "";
-  if (!auth.startsWith("Bearer ") || auth.length > 2048) return false;
-  const hashString = (s) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
-  const [a, b] = await Promise.all([hashString(auth.slice(7)), hashString(token)]);
-  const expected = new Uint8Array(b);
-  let different = 0;
-  for (const [i, v] of new Uint8Array(a).entries()) different |= v ^ expected[i];
-  return different === 0;
-}
 async function boundedJson(req) {
   if (!req.body || Number(req.headers.get("content-length") || 0) > maxBytes) throw Error("size");
   const reader = req.body.getReader(),
@@ -51,6 +44,14 @@ export function createHostedWorker({ assets = {}, seed = {}, resolveIdentities, 
     async fetch(req, env = {}) {
       try {
         const path = new URL(req.url).pathname;
+        if (path === judgeFilm.path) return await playHostedFilm(req, env.BUCKET);
+        if (path === judgeFilm.uploadPath) {
+          if (req.method !== "PUT") return failure(405, "Use PUT for film ingestion");
+          if (!(await authorizedUpload(req, env.STUDIO_FILM_UPLOAD_TOKEN))) return failure(401, "Upload authorization required");
+          return await uploadJudgeFilm(req, env.BUCKET);
+        }
+        if (path.startsWith("/api/sponsors/")) return handleSponsorRequest(req, env);
+        if (path === "/api/studio/network" && req.method === "GET") return send(studioNetwork(env));
         if (studioHandler && path.startsWith("/api/studio/")) {
           const response = await studioHandler(req, env);
           return response || failure(404, "Studio route unavailable");
@@ -61,7 +62,7 @@ export function createHostedWorker({ assets = {}, seed = {}, resolveIdentities, 
         }
         if (path.startsWith("/ingest/")) {
           if (req.method !== "PUT") return failure(405, "Use PUT for evidence ingestion");
-          if (!(await authorized(req, env.INGEST_TOKEN))) return failure(401, "Upload authorization required");
+          if (!(await authorizedUpload(req, env.VOWSHIFT_INGEST_TOKEN, env.INGEST_TOKEN))) return failure(401, "Upload authorization required");
           if (!env.BUCKET) return failure(503, "Evidence storage unavailable");
           const match = /^\/ingest\/(runs\/([0-9]{13}-[a-f0-9]{8})|governance|ledger|discovery)$/.exec(path);
           if (!match) return failure(404, "Unknown upload route");

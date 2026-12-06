@@ -8,7 +8,7 @@ import { connectGovernedLocal, reopenGovernedLocal } from '../services/governanc
 import { runProof } from '../services/governance/proof.mjs';
 
 test('official governed Account funds an escrow slot and the allowlist rejects a second target onchain', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'capacity-governance-'));
+  const dir = await mkdtemp(join(tmpdir(), 'vowshift-governance-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const connection = await connectGovernedLocal(dir);
   let result;

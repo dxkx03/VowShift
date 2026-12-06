@@ -12,7 +12,8 @@ import { connectChain, provisionTestGas, readSlot } from './chain.mjs';
 import { ensClient, resolveAgent, discoverOffers } from '../services/agent/discovery.mjs';
 import { connectGovernedLocal, publicNetwork } from '../services/governance/network.mjs';
 import { runProof } from '../services/governance/proof.mjs';
-import { createRun, json } from './evidence.mjs';
+import { currentStudioUrl, projectSetting } from '../packages/shared/config.mjs';
+import { createRun, json, stateRoot } from './evidence.mjs';
 import { hostedClient } from './hosted-client.mjs';
 
 const units = v => parseUnits(String(v), 6);
@@ -73,7 +74,8 @@ export async function runDemo({ publicTestnet = false, governed = false, hosted 
   if (hosted && (!process.env.ENS_PROVIDER_NAME || !process.env.ENS_VERIFIER_NAME)) {
     throw new Error('Set ENS_PROVIDER_NAME and ENS_VERIFIER_NAME to the registered Sepolia names.');
   }
-  const hostedSite = hosted ? hostedClient({siteUrl:process.env.CAPACITY_SITE_URL,token:process.env.INGEST_TOKEN}) : null;
+  const modelBackend = projectSetting('MODEL');
+  const hostedSite = hosted ? hostedClient({siteUrl:projectSetting('SITE_URL'),token:process.env.VOWSHIFT_INGEST_TOKEN || process.env.INGEST_TOKEN}) : null;
   const run = createRun(publicTestnet ? 'Sepolia testnet' : governed ? 'Local Anvil' : 'Local EVM');
   onStart(run.id);
   const { data, event, save } = run;
@@ -140,8 +142,9 @@ export async function runDemo({ publicTestnet = false, governed = false, hosted 
       servers.push(providerServer);
       providerOrigin = await listen(providerServer, publicTestnet ? Number(process.env.PROVIDER_PORT || 0) : 0);
     }
-    const signedEndpoint = data.identities?.provider.records.endpoint ||
+    const resolvedEndpoint = data.identities?.provider.records.endpoint ||
       (publicTestnet && process.env.PROVIDER_PUBLIC_URL ? process.env.PROVIDER_PUBLIC_URL.replace(/\/$/,'') : providerOrigin);
+    const signedEndpoint = currentStudioUrl(resolvedEndpoint);
     const verifier = createVerifier({...common,signer:verifierKey,sample:createHttpSampler(signedEndpoint),artifactDir:join(run.dir,'measurements')});
     for (const wallet of [provider,buyerA,buyerB]) await transact(token.mint(wallet.address,units(100)), 'Test credits issued', wallet.address, 'setup');
     if (!governed) await transact(token.approve(escrow.target, units(32)), 'Bond allowance set','Four bonds of 8 test credits', 'setup');
@@ -149,9 +152,9 @@ export async function runDemo({ publicTestnet = false, governed = false, hosted 
     await transact(token.connect(buyerB).approve(market.target, units(11)), 'Buyer B budget set','11 test credits', 'setup');
     const domain = marketDomain(chainId,market.target);
     const now = Math.max(Math.floor(Date.now()/1000), (await rpc.getBlock('latest')).timestamp);
-    const start = now + (publicTestnet ? (governed ? 720 : 360) : (governed || process.env.CAPACITY_MODEL === 'apple' || process.env.OLLAMA_MODEL ? 45 : 15));
+    const start = now + (publicTestnet ? (governed ? 720 : 360) : (governed || modelBackend === 'apple' || process.env.OLLAMA_MODEL ? 45 : 15));
     const duration = hourSlots ? 3600 : publicTestnet ? 120 : 6;
-    const fixture = { provider:provider.address,providerName:data.identities?.provider.name || 'Capacity Lab',machineClass:'Controlled CPU worker',region:'local-lab',
+    const fixture = { provider:provider.address,providerName:data.identities?.provider.name || 'Vowshift Lab',machineClass:'Controlled CPU worker',region:'local-lab',
       providerEndpoint:signedEndpoint,benchmarkSpecHash,bondAmount:units(8),availabilityThreshold:9900,throughputThreshold:9,
       paymentToken:token.target,resaleAllowed:true,verifier:verifierKey.address };
     const signed = [];
@@ -214,7 +217,7 @@ export async function runDemo({ publicTestnet = false, governed = false, hosted 
     }
     const context = {chainId,marketAddress:market.target,constraints,now:(await rpc.getBlock('latest')).timestamp};
     const decision = await chooseOffer(evaluateOffers({...context,candidates:catalog.candidates}),
-      (process.env.CAPACITY_MODEL === 'apple' || process.env.OLLAMA_MODEL) ? {backend:process.env.CAPACITY_MODEL,model:process.env.OLLAMA_MODEL,baseUrl:process.env.OLLAMA_BASE_URL || 'http://localhost:11434',context,getNow:async()=>(await rpc.getBlock('latest')).timestamp} : {});
+      (modelBackend === 'apple' || process.env.OLLAMA_MODEL) ? {backend:modelBackend,model:process.env.OLLAMA_MODEL,baseUrl:process.env.OLLAMA_BASE_URL || 'http://localhost:11434',context,getNow:async()=>(await rpc.getBlock('latest')).timestamp} : {});
     assert.ok(decision.selected, 'No valid offer found for buyer A');
     const {slotId,offer} = decision.selected;
     const onchain = await market.getOffer(slotId);
@@ -296,6 +299,6 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     const result = await runDemo({ publicTestnet:process.argv.includes('--testnet'),governed:process.argv.includes('--governed'),hosted:process.argv.includes('--hosted'),hourSlots:process.argv.includes('--hour-slots'),
       onStart: id => console.log('Recording run ' + id) });
     console.log(result.network + ' · slot ' + result.slotId + ' · buyer B received ' + result.settlement.payoutDisplay +
-      ' test credits · refund ' + result.settlement.refundDisplay + '\nEvidence: .capacity-rights/runs/' + result.id + '/run.json');
+      ' test credits · refund ' + result.settlement.refundDisplay + '\nEvidence: ' + join(stateRoot, 'runs', result.id, 'run.json'));
   } catch (error) { console.error(error.shortMessage || error.message); process.exitCode = 1; }
 }

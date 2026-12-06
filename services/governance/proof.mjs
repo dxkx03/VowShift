@@ -14,7 +14,7 @@ async function localFixture({ client, chain, ownerWallet }, contracts) {
   const start = Number((await client.getBlock()).timestamp) + 3600;
   const offer = {
     provider: ownerWallet.account.address, providerName: 'Local governance fixture', machineClass: 'Controlled CPU',
-    region: 'local', providerEndpoint: 'urn:capacity-rights:governance-only',
+    region: 'local', providerEndpoint: 'urn:vowshift:governance-only',
     benchmarkSpecHash, slotStart: start, slotEnd: start + 3600, price: 12_000_000n, bondAmount: 8_000_000n,
     availabilityThreshold: 9900, throughputThreshold: 9, paymentToken: token, resaleAllowed: true,
     verifier: privateKeyToAccount(generatePrivateKey()).address, expiry: start - 1,

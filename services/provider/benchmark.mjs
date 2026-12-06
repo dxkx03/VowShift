@@ -28,8 +28,9 @@ export const sampleTypes = {
   ],
 };
 
-export function sampleDomain(chainId, marketAddress) {
-  return { name: 'Capacity Rights measurement access', version: '1', chainId, verifyingContract: marketAddress };
+export function sampleDomain(chainId, marketAddress, marketName) {
+  const name = marketName === 'CapacityRights' ? 'Capacity Rights measurement access' : 'Vowshift measurement access';
+  return { name, version: '1', chainId, verifyingContract: marketAddress };
 }
 
 export function summarizeSamples(samples) {

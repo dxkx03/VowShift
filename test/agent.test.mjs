@@ -4,9 +4,10 @@ import { Wallet, id } from "ethers";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { originalStudioOrigin, publicStudioOrigin } from "../packages/shared/config.mjs";
 import { marketDomain, offerTermsHash, offerTypes } from "../packages/shared/protocol.mjs";
 import { evaluateOffers, authorizeResale } from "../services/agent/evaluate.mjs";
-import { discoverOffers, recordKeys } from "../services/agent/discovery.mjs";
+import { discoverOffers, recordKeys, resolveAgent } from "../services/agent/discovery.mjs";
 import { reconcile, fetchLedger } from "../services/agent/ledger.mjs";
 import { orderService } from "../services/agent/orders.mjs";
 import { applyPaidInput } from "../services/agent/server.mjs";
@@ -110,9 +111,10 @@ test("ENS discovery fetches changed records and protects the signed booking's te
   };
   const signed = await sign(1),
     fetched = [];
+  let candidates = [null, { offer: { provider: "malformed" } }, signed];
   const fetchImpl = async (url) => {
     fetched.push(String(url));
-    return Response.json({ candidates: [null, { offer: { provider: "malformed" } }, signed] });
+    return Response.json({ candidates });
   };
   assert.equal(
     (await discoverOffers({ client: mock, providerName, verifierName, fetchImpl })).candidates.length,
@@ -124,7 +126,29 @@ test("ENS discovery fetches changed records and protects the signed booking's te
   assert.deepEqual(fetched, ["https://provider.invalid/offers", "https://other.invalid/offers"]);
   assert.equal(updated.candidates.length, 0);
   assert.equal(signed.offer.providerEndpoint, base.providerEndpoint);
+
+  const legacy = await sign(2, { providerEndpoint: originalStudioOrigin + "/provider" });
+  candidates = [legacy, await sign(3, { providerEndpoint: originalStudioOrigin + "/provider-v2" })];
+  for (const origin of [originalStudioOrigin, publicStudioOrigin]) {
+    endpoint = origin + "/provider";
+    const result = await discoverOffers({ client: mock, providerName, verifierName, fetchImpl });
+    assert.equal(fetched.at(-1), publicStudioOrigin + "/provider/offers");
+    assert.equal(result.identities.provider.records.endpoint, endpoint);
+    assert.deepEqual(result.candidates, [legacy]);
+  }
 });
+test("ENS reads originally published role keys and prefers a complete Vowshift namespace", async () => {
+  const text = { "org.capacityrights.role": "provider", "org.capacityrights.hedera": "0.0.123", url: "https://provider.invalid" };
+  const client = {
+    getChainId: async () => 11155111, getBlockNumber: async () => 100n,
+    getEnsAddress: async () => provider.address, getEnsText: async ({key}) => text[key] ?? null,
+  };
+  const lookup = () => resolveAgent(client, "provider.example.eth", "provider");
+  assert.equal((await lookup()).records.hederaAccount, "0.0.123");
+  text["org.vowshift.role"] = "provider";
+  assert.equal((await lookup()).records.hederaAccount, null);
+});
+
 test("paid input impacts ranking and requires identified source and coverage", async () => {
   const a = await sign(1),
     b = await sign(2, { price: 1000, bondAmount: 1 });
@@ -144,7 +168,7 @@ test("paid input impacts ranking and requires identified source and coverage", a
   assert.throws(() => applyPaidInput(catalog, constraints, input), /Missing/);
 });
 test("order retries reuse one payment authorization, bind the order and enforce a cumulative input budget", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "capacity-rfq-"));
+  const dir = await mkdtemp(join(tmpdir(), "vowshift-rfq-"));
   let created = 0,
     bought = 0,
     collected = 0,

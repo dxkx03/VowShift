@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { Contract, JsonRpcProvider, Wallet, getAddress, verifyTypedData } from 'ethers';
+import { currentStudioUrl, projectSetting } from '../packages/shared/config.mjs';
 import { compileContracts } from '../contracts/compile.mjs';
 import { dealId, marketDomain, offerTermsHash, offerTypes } from '../packages/shared/protocol.mjs';
 import { benchmarkSpecHash } from '../services/provider/benchmark.mjs';
@@ -17,9 +18,10 @@ export async function inventoryContext(env=process.env) {
     const chainId = (await rpc.getNetwork()).chainId;
     if (![11155111n,84532n].includes(chainId)) throw new Error('A Sepolia or Base Sepolia RPC is required.');
     let previous;
-    if (env.CAPACITY_RUN_ID) {
-      previous = readRun(env.CAPACITY_RUN_ID);
-      if (!previous?.contracts || BigInt(previous.chainId)!==chainId) throw new Error('CAPACITY_RUN_ID does not match this deployed network.');
+    const runId = projectSetting('RUN_ID', env);
+    if (runId) {
+      previous = readRun(runId);
+      if (!previous?.contracts || BigInt(previous.chainId)!==chainId) throw new Error('VOWSHIFT_RUN_ID does not match this deployed network.');
     } else if (!env.MARKET_ADDRESS) {
       previous = listRuns().map(r=>readRun(r.id)).find(r=>r?.contracts?.market && String(r.chainId)===String(chainId));
     }
@@ -29,14 +31,15 @@ export async function inventoryContext(env=process.env) {
     const verifierAddress=getAddress(env.VERIFIER_ADDRESS || previous?.actors?.verifier || '');
     const url=new URL(env.PROVIDER_PUBLIC_URL || '');
     if(url.protocol!=='https:' || url.username || url.password || url.hash || url.search) throw new Error('Use an HTTPS PROVIDER_PUBLIC_URL with no credentials, query or fragment.');
-    const endpoint=url.href.replace(/\/$/,'');
+    const endpoint=currentStudioUrl(url.href).replace(/\/$/,'');
     const {ReservationMarket,BondEscrow,TestPaymentToken}=compileContracts();
     const market=new Contract(marketAddress,ReservationMarket.abi,rpc);
     const escrow=new Contract(await market.escrow(),BondEscrow.abi,rpc);
     const token=new Contract(await market.token(),TestPaymentToken.abi,rpc);
-    if(await token.symbol()!=='TCR' || await token.decimals()!==6n || getAddress(await escrow.market())!==marketAddress) throw new Error('Expected a Capacity Rights market backed by its test credit escrow.');
+    if(await token.symbol()!=='TCR' || await token.decimals()!==6n || getAddress(await escrow.market())!==marketAddress) throw new Error('Expected a Vowshift market backed by its test credit escrow.');
+    const domainName = (await market.eip712Domain()).name;
     const directory=join(stateRoot,'inventory',String(chainId),marketAddress);
-    return {rpc,chainId,market,marketAddress,providerAddress,verifierAddress,endpoint,escrow,token,directory,previous};
+    return {rpc,chainId,market,marketAddress,domainName,providerAddress,verifierAddress,endpoint,escrow,token,directory,previous};
   } catch(error) { rpc.destroy(); throw error; }
 }
 
@@ -85,7 +88,7 @@ export async function confirmedSlot(ctx,record,block) {
 
 function supported(ctx,o) {
   return getAddress(o.provider)===ctx.providerAddress && getAddress(o.verifier)===ctx.verifierAddress &&
-    o.providerEndpoint===ctx.endpoint && o.benchmarkSpecHash===benchmarkSpecHash && getAddress(o.paymentToken)===getAddress(ctx.token.target);
+    currentStudioUrl(o.providerEndpoint)===ctx.endpoint && o.benchmarkSpecHash===benchmarkSpecHash && getAddress(o.paymentToken)===getAddress(ctx.token.target);
 }
 
 export async function availableOffers(ctx) {
@@ -93,7 +96,7 @@ export async function availableOffers(ctx) {
   const files=await recordFiles(ctx.directory);
   const records=[...(ctx.previous?.offers || [])];
   for(const file of files) records.push(JSON.parse(await readFile(file,'utf8')));
-  const result=[], seen=new Set(), domain=marketDomain(ctx.chainId,ctx.marketAddress);
+  const result=[], seen=new Set(), domain=marketDomain(ctx.chainId,ctx.marketAddress,ctx.domainName);
   for(const record of records) {
     const o=record.offer;
     if(!supported(ctx,o) || amount(o.slotStart)<=block.timestamp || amount(o.expiry)<block.timestamp || !o.resaleAllowed) continue;
@@ -117,7 +120,7 @@ export async function readServiceSlot(ctx,id) {
   return supported(ctx,offer)?{...offer.toObject(),owner,ownershipVersion}:null;
 }
 
-export async function newBatch(ctx,signer,{duration=120,leadSeconds=480,providerName='Capacity Lab'}={}) {
+export async function newBatch(ctx,signer,{duration=120,leadSeconds=480,providerName='Vowshift Lab'}={}) {
   const id=randomUUID(),dir=join(ctx.directory,id);
   if(signer.address!==ctx.providerAddress) throw new Error('Signer differs from the provider address.');
   const block=await ctx.rpc.getBlock('latest');
@@ -130,7 +133,7 @@ export async function newBatch(ctx,signer,{duration=120,leadSeconds=480,provider
       benchmarkSpecHash,slotStart,slotEnd:slotStart+duration,price:BigInt([12,14,12,13][i])*1_000_000n,bondAmount:8_000_000n,
       availabilityThreshold:9900,throughputThreshold:9,paymentToken:ctx.token.target,resaleAllowed:true,verifier:ctx.verifierAddress,
       expiry:slotStart-1,offerNonce:firstNonce+BigInt(i),reportDeadline:slotStart+duration+300};
-    const signature=await signer.signTypedData(marketDomain(ctx.chainId,ctx.marketAddress),offerTypes,offer);
+    const signature=await signer.signTypedData(marketDomain(ctx.chainId,ctx.marketAddress,ctx.domainName),offerTypes,offer);
     await saveRecord(join(dir,'slot-'+(i+1)+'.json'),{market:ctx.marketAddress,chainId:String(ctx.chainId),fromBlock:block.number,offer,signature});
   }
   return id;

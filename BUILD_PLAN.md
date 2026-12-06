@@ -1,4 +1,4 @@
-# Capacity Rights build plan
+# Vowshift build plan
 
 **Prove the transfer and payout first.** One GPU reservation should change hands with its funded performance guarantee intact. On Ethereum Sepolia, buyer A buys the slot, buyer B buys it from A, the provider switches access to B, and escrow pays B after a measured shortfall. A judge should be able to follow the same slot ID through the entire run.
 

@@ -21,8 +21,8 @@ export function authorizeResale({ askingPrice, maxPrice, paymentToken, expectedT
 
 // A scenario comparison: net price divided by expected delivered fraction.
 // The ratio is compared with cross-products, so minimal-unit rounding cannot reorder offers.
-export function evaluateOffers({ chainId, marketAddress, constraints, candidates, now }) {
-  const domain = marketDomain(chainId, marketAddress);
+export function evaluateOffers({ chainId, marketAddress, domainName, constraints, candidates, now }) {
+  const domain = marketDomain(chainId, marketAddress, domainName);
   const time = units(now, "chain timestamp");
   const budget = units(constraints.maxPrice, "buyer budget");
   const token = getAddress(constraints.paymentToken);

@@ -268,7 +268,7 @@ function validate(value, schema, field) {
     )
       problem();
     if (schema === iso && !Number.isFinite(Date.parse(value))) problem();
-    if (schema === url && value !== "urn:capacity-rights:governance-only") {
+    if (schema === url && !["urn:vowshift:governance-only","urn:capacity-rights:governance-only"].includes(value)) {
       const u = new URL(value);
       if (!["http:", "https:"].includes(u.protocol) || u.username || u.password || u.search || u.hash)
         problem();

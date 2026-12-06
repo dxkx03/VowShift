@@ -7,7 +7,7 @@ import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 contract TestPaymentToken is ERC20 {
     address public immutable issuer;
 
-    constructor() ERC20("Capacity Test Credit", "TCR") {
+    constructor() ERC20("Vowshift Test Credit", "TCR") {
         issuer = msg.sender;
     }
 

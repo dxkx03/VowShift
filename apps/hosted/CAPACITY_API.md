@@ -4,7 +4,7 @@ The public provider runs the same 512-round SHA-256 CPU job as the Node provider
 
 ## Configuration and inventory
 
-Bind a private R2 bucket as `BUCKET` and the same private ingestion secret as the evidence viewer in `INGEST_TOKEN`. Set `CAPACITY_RPC_URL` to an HTTPS endpoint that supports batched JSON-RPC reads for the chosen chain. The default uses the public Sepolia or Base Sepolia endpoint for the configured chain ID. Keep provider and verifier wallet keys in their operator processes. All upload requests use `Content-Type: application/json` and `Authorization: Bearer <INGEST_TOKEN>`.
+Bind a private R2 bucket as `BUCKET` and the same private ingestion secret as the evidence viewer in `VOWSHIFT_INGEST_TOKEN`. Set `VOWSHIFT_RPC_URL` to an HTTPS endpoint that supports batched JSON-RPC reads for the chosen chain. The default uses the public Sepolia or Base Sepolia endpoint for the configured chain ID. Keep provider and verifier wallet keys in their operator processes. All upload requests use `Content-Type: application/json` and `Authorization: Bearer <VOWSHIFT_INGEST_TOKEN>`.
 
 1. Deploy the market and test-credit escrow. PUT `/ingest/capacity/config` with `{chainId, market, provider, verifier, providerName, verifierName}`. The handler checks the market's escrow and token references against a single numbered chain block. It retains configurations by chain and market.
 2. Point the provider ENS name to the site's HTTPS origin followed by `/provider`, and the verifier name to `/verifier`. Sign offers using that exact provider URL and the hash from `GET /provider/benchmark`. List and fully fund the slots onchain. PUT `/ingest/capacity/offers` with `{candidates:[{slotId,offer,signature}]}`. The operator may include `expectedDeliveryBps` as a labelled demo assumption. The catalog merges still-available slots with the supplied records. A conflicting concurrent upload returns HTTP 409 and can be retried.
@@ -12,7 +12,7 @@ Bind a private R2 bucket as `BUCKET` and the same private ingestion secret as th
 
 The provider signs an offer per slot. The separate verifier must match the specific verifier address in those terms. Public identity reads use `GET /provider/identity` and `GET /verifier/identity`. The current market is the default. Append `?chainId=<id>&market=<address>` to select an earlier configured market.
 
-The operator can sync a seeded market with `node --env-file=.env scripts/upload-capacity.mjs --config --inventory`. Set `CAPACITY_SITE_URL`, `INGEST_TOKEN`, `SEPOLIA_RPC_URL`, the inventory market and actor addresses, `PROVIDER_PUBLIC_URL` and both ENS names in that private environment. Later seed batches need only `--inventory`. Use `--report <run-id>` to upload a completed signed observation for its original market. These upload commands verify the operator's existing evidence and send it to the configured site.
+The operator can sync a seeded market with `node --env-file=.env scripts/upload-capacity.mjs --config --inventory`. Set `VOWSHIFT_SITE_URL`, `VOWSHIFT_INGEST_TOKEN`, `SEPOLIA_RPC_URL`, the inventory market and actor addresses, `PROVIDER_PUBLIC_URL` and both ENS names in that private environment. Later seed batches need only `--inventory`. Use `--report <run-id>` to upload a completed signed observation for its original market. These upload commands verify the operator's existing evidence and send it to the configured site.
 
 ## Access and measurement
 

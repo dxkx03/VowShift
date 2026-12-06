@@ -29,7 +29,7 @@ export function checkStoredReport(measurement, run, offer) {
   assert.equal(report.benchmarkSpecHash,offer.benchmarkSpecHash);
   assert.equal(artifact.providerEndpoint,offer.providerEndpoint);
   assert.equal(artifact.verifier,offer.verifier);
-  assert.equal(verifyTypedData(marketDomain(run.chainId,run.contracts.market),reportTypes,report,signature),offer.verifier);
+  assert.equal(verifyTypedData(marketDomain(run.chainId,run.contracts.market,'CapacityRights'),reportTypes,report,signature),offer.verifier);
   for (const [key,value] of Object.entries(summarizeSamples(artifact.samples))) assert.equal(value,Number(report[key]));
   return measurement;
 }

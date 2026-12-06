@@ -32,7 +32,7 @@ export async function verifyRun(runId) {
     const token = new Contract(await market.token(),artifacts.TestPaymentToken.abi,rpc);
     assert.equal(getAddress(escrow.target),getAddress(run.contracts.escrow));
     assert.equal(getAddress(token.target),getAddress(run.contracts.token));
-    const domain = marketDomain(run.chainId,market.target);
+    const domain = marketDomain(run.chainId,market.target,(await market.eip712Domain()).name);
     const selected = run.offers.find(c => c.slotId === run.slotId);
     for (const candidate of run.offers) {
       const onChain = (await market.getOffer(candidate.slotId)).toObject();

@@ -1,14 +1,15 @@
+import { currentStudioUrl } from "../../packages/shared/config.mjs";
 import { createPublicClient, http } from "viem";
 import { sepolia } from "viem/chains";
 import { normalize } from "viem/ens";
 import { getAddress, ZeroAddress } from "ethers";
 
 export const recordKeys = {
-  role: "org.capacityrights.role",
+  role: "org.vowshift.role",
   endpoint: "url",
   capabilities: "description",
-  payment: "org.capacityrights.payment",
-  hederaAccount: "org.capacityrights.hedera",
+  payment: "org.vowshift.payment",
+  hederaAccount: "org.vowshift.hedera",
 };
 
 export function ensClient(rpcUrl) {
@@ -21,16 +22,15 @@ export async function resolveAgent(client, inputName, role) {
   if ((await client.getChainId()) !== sepolia.id) throw new Error("ENS discovery requires Ethereum Sepolia");
   const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
   const params = { name, blockNumber };
-  const [address, entries] = await Promise.all([
-    client.getEnsAddress(params),
-    Promise.all(
-      Object.entries(recordKeys).map(async ([key, textKey]) => [
-        key,
-        await client.getEnsText({ ...params, key: textKey }),
-      ]),
-    ),
-  ]);
-  const records = Object.fromEntries(entries);
+  const readRecords = async (legacy = false) => Object.fromEntries(await Promise.all(
+    Object.entries(recordKeys).map(async ([field, key]) => [
+      field,
+      await client.getEnsText({ ...params, key: legacy ? key.replace("org.vowshift.", "org.capacityrights.") : key }),
+    ]),
+  ));
+  const [address, current] = await Promise.all([client.getEnsAddress(params), readRecords()]);
+  // Select one record namespace as a set so a deliberately cleared field stays empty.
+  const records = current.role ? current : await readRecords(true);
   if (!address || address === ZeroAddress || records.role !== role || !records.endpoint)
     throw new Error(`Incomplete ${role} identity for ${name}`);
   const endpoint = new URL(records.endpoint);
@@ -51,7 +51,7 @@ export async function discoverOffers({ client, providerName, verifierName, fetch
     resolveAgent(client, providerName, "provider"),
     resolveAgent(client, verifierName, "verifier"),
   ]);
-  const catalog = new URL(provider.records.endpoint.replace(/\/$/, "") + "/offers");
+  const catalog = new URL(currentStudioUrl(provider.records.endpoint).replace(/\/$/, "") + "/offers");
   const response = await fetchImpl(catalog, { redirect: "error", signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error(`Provider catalog returned HTTP ${response.status}`);
   const { candidates } = await response.json();
@@ -63,7 +63,7 @@ export async function discoverOffers({ client, providerName, verifierName, fetch
         getAddress(offer.provider) === provider.address &&
         getAddress(offer.verifier) === verifier.address &&
         normalize(offer.providerName) === provider.name &&
-        offer.providerEndpoint === provider.records.endpoint
+        currentStudioUrl(offer.providerEndpoint) === currentStudioUrl(provider.records.endpoint)
       );
     } catch {
       return false;

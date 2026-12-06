@@ -25,7 +25,7 @@ async function fundMissing(from, to, amount) {
       .addHbarTransfer(sender.account, Hbar.fromTinybars("-" + amount))
       .addHbarTransfer(AccountId.fromEvmAddress(0, 0, to.address), Hbar.fromTinybars(amount.toString()))
       .setMaxTransactionFee(new Hbar(1))
-      .setTransactionMemo("Capacity Rights team testnet setup");
+      .setTransactionMemo("Vowshift team testnet setup");
     const sent = await transfer.execute(client);
     const receipt = await sent.getReceipt(client);
     console.log("Testnet account setup", sent.transactionId.toString(), receipt.status.toString());

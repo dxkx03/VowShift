@@ -208,7 +208,7 @@ function trustView() {
 }
 function render() {
   const view=tab(), title=views[view];
-  document.title='Capacity Rights · '+title;
+  document.title='Vowshift · '+title;
   for(const a of document.querySelectorAll('[data-tab]')) {
     if(a.dataset.tab===view) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
   }
@@ -307,7 +307,7 @@ root.addEventListener('click',e=>{
     const data=button.dataset.download==='run'?run:report?{report:report.report,signature:report.signature}:null;
     if(!data) return;
     const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
-    const a=document.createElement('a');a.href=url;a.download='capacity-rights-'+button.dataset.download+'-'+run.id+'.json';a.click();
+    const a=document.createElement('a');a.href=url;a.download='vowshift-'+button.dataset.download+'-'+run.id+'.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
 });

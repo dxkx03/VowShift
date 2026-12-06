@@ -14,6 +14,52 @@ const run = {
   events: [],
 };
 const call = (app, path, env, opts) => app.fetch(new Request(url + path, opts), env);
+test("sponsor routes limit visitors to the fixed read-only checks", async () => {
+  const worker = createHostedWorker();
+  assert.equal((await call(worker, "/api/sponsors/bloxchain/other")).status, 404);
+  assert.equal((await call(worker, "/api/sponsors/ens", {}, {method:"POST"})).status, 405);
+});
+test("studio network discovery exposes only public deployment details", async () => {
+  const worker = createHostedWorker();
+  const market = "0x" + "1".repeat(40), token = "0x" + "2".repeat(40);
+  const fixture = "0x" + "3".repeat(64);
+  const env = {
+    BUCKET: memoryBucket(),
+    STUDIO_CHAIN_CONFIG: JSON.stringify({ market, token, marketCodeHash: fixture, tokenCodeHash: fixture, fromBlock: 12345, unrelated: "internal" }),
+    STUDIO_RELAYER_KEY: fixture, STUDIO_VERIFIER_KEY: "0x" + "4".repeat(64),
+  };
+  const read = async env => (await call(worker, "/api/studio/network", env)).json();
+  assert.deepEqual(await read(env), { available: true, chainId: 11155111, market, token, fromBlock: 12345 });
+  assert.deepEqual(await read({ ...env, STUDIO_VERIFIER_KEY: undefined }), { available: false, chainId: 11155111 });
+  assert.deepEqual(await read({ ...env, BUCKET: undefined }), { available: false, chainId: 11155111 });
+  const treasury = "0x" + "5".repeat(40);
+  const governed = {
+    ...env,
+    STUDIO_GOVERNED_CONFIG: JSON.stringify({ ...JSON.parse(env.STUDIO_CHAIN_CONFIG), version: 2, treasury }),
+    STUDIO_GOVERNED_RELAYER_KEY: fixture,
+    STUDIO_FUNDING_KEY: fixture,
+    STUDIO_HEDERA_BUYER: "0.0.1234",
+    STUDIO_HEDERA_BUYER_KEY: fixture,
+  };
+  assert.deepEqual(await read(governed), {
+    available: true, chainId: 11155111, market, token, fromBlock: 12345, version: 2, treasury, quoteFeeTinybar: "1000000",
+  });
+  for (const key of ["STUDIO_GOVERNED_RELAYER_KEY", "STUDIO_FUNDING_KEY", "STUDIO_HEDERA_BUYER", "STUDIO_HEDERA_BUYER_KEY"]) {
+    assert.deepEqual(await read({ ...governed, [key]: undefined }), { available: false, chainId: 11155111 });
+  }
+  const newMarket = "0x"+"8".repeat(40), provider = "0x"+"9".repeat(40);
+  const vowshift = {
+    ...governed, STUDIO_VOWSHIFT_RELAYER_KEY: fixture, STUDIO_VOWSHIFT_FUNDING_KEY: fixture,
+    STUDIO_VOWSHIFT_CONFIG: JSON.stringify({ ...JSON.parse(governed.STUDIO_GOVERNED_CONFIG), market: newMarket, provider }),
+  };
+  assert.equal((await read(vowshift)).market,newMarket);
+  assert.deepEqual((await read(vowshift)).providerIdentity, { name: "provider.vowshift.eth", address: provider });
+  assert.deepEqual((await read({ ...vowshift, ENS_PROVIDER_NAME: "artist.example.eth" })).providerIdentity,
+    { name: "artist.example.eth", address: provider });
+  for (const key of ["STUDIO_VOWSHIFT_RELAYER_KEY","STUDIO_VOWSHIFT_FUNDING_KEY"]) {
+    assert.deepEqual(await read({ ...vowshift, [key]:undefined }), { available: false, chainId: 11155111 });
+  }
+});
 const upload = (data, authorized = true) => ({
   method: "PUT",
   headers: { "Content-Type": "application/json", ...(authorized ? { Authorization: "Bearer " + token } : {}) },
@@ -58,7 +104,7 @@ test("hosted viewer serves static pages, read-only status and genuine build snap
 test("R2 snapshots require upload authorization and supersede bundled evidence; immutable receipts remain addressable", async () => {
   const seeded = { ...run, network: "Bundle fixture" },
     worker = createHostedWorker({ seed: { ["runs/" + runId]: seeded } });
-  const env = { BUCKET: memoryBucket(), INGEST_TOKEN: token },
+  const env = { BUCKET: memoryBucket(), INGEST_TOKEN: token, VOWSHIFT_INGEST_TOKEN:"vowshift-operator-test-credential" },
     path = "/ingest/runs/" + runId,
     api = "/api/runs/" + runId;
   assert.equal((await call(worker, path, env, upload(run, false))).status, 401);
@@ -81,6 +127,9 @@ test("R2 snapshots require upload authorization and supersede bundled evidence; 
   assert.equal((await call(worker, path, env, upload({ ...run, id: "different" }))).status, 400);
   assert.equal((await call(worker, path, env, upload(run))).status, 201);
   assert.equal((await call(worker, path, env, upload(run))).status, 200);
+  const branded = upload(run);
+  branded.headers.Authorization = "Bearer " + env.VOWSHIFT_INGEST_TOKEN;
+  assert.equal((await call(worker, path, env, branded)).status, 200);
   const tx = "0x" + "6".repeat(64),
     receipt = { hash: tx, status: 1, blockNumber: 9, logs: [] };
   const next = {

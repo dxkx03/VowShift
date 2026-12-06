@@ -1,3 +1,4 @@
+import { currentStudioUrl } from "../../packages/shared/config.mjs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getAddress } from "ethers";
@@ -5,17 +6,17 @@ import { createAgentApp } from "./server.mjs";
 
 export async function sharedFutureRfq(base, runId, endpoints) {
   if (!/^[0-9]+-[0-9a-f]+$/.test(runId ?? ""))
-    throw new Error("Set CAPACITY_RUN_ID to the hosted Sepolia run for a buyer comparison");
+    throw new Error("Set VOWSHIFT_RUN_ID to the hosted Sepolia run for a buyer comparison");
   const run = JSON.parse(await readFile(join(base, "runs", runId, "run.json"), "utf8"));
   if (String(run.chainId) !== "11155111") throw new Error("Expected a hosted Ethereum Sepolia market");
   const offers = run.offers.map((c) => c.offer).filter((o) => Number(o.slotStart) > Date.now() / 1000);
   const canonical = offers
-    .filter((o) => o.providerEndpoint === endpoints[0])
+    .filter((o) => currentStudioUrl(o.providerEndpoint) === currentStudioUrl(endpoints[0]))
     .sort((a, b) => Number(b.slotStart) - Number(a.slotStart));
   const first = canonical.find((o) =>
     offers.some(
       (other) =>
-        other.providerEndpoint === endpoints[1] &&
+        currentStudioUrl(other.providerEndpoint) === currentStudioUrl(endpoints[1]) &&
         String(other.slotStart) === String(o.slotStart) &&
         String(other.slotEnd) === String(o.slotEnd) &&
         other.machineClass === o.machineClass &&
@@ -68,7 +69,7 @@ export async function evaluateDiscoveredRfq(scenario, rpc, parent, expected) {
       selected = decision.selected;
     if (
       !selected ||
-      selected.offer.providerEndpoint !== expected ||
+      currentStudioUrl(selected.offer.providerEndpoint) !== currentStudioUrl(expected) ||
       decision.identities?.provider?.records?.endpoint !== expected
     )
       throw new Error("No eligible signed and bonded offer for the resolved endpoint");

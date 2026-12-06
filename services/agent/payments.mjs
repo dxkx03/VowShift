@@ -67,7 +67,7 @@ export async function hederaSeller(config) {
     quoted: () =>
       resource.createPaymentRequiredResponse(requirements, {
         url: config.publicUrl,
-        description: config.description || "Capacity reservation evaluation",
+        description: config.description || "Vowshift reservation evaluation",
         mimeType: "application/json",
       }),
     identify(payload) {

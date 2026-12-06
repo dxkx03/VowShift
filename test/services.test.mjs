@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Wallet, id, verifyTypedData } from 'ethers';
+import { originalStudioOrigin, publicStudioOrigin } from '../packages/shared/config.mjs';
 import { marketDomain, reportTypes } from '../packages/shared/protocol.mjs';
 import { createProvider, createProviderServer } from '../services/provider/index.mjs';
 import { sampleDomain, sampleTypes } from '../services/provider/benchmark.mjs';
@@ -71,7 +72,8 @@ test('verifier-only sample tokens are bound to the market, interval and nonce', 
   const valid = await signer.signTypedData(sampleDomain(chainId, marketAddress), sampleTypes, request);
   const wrong = await a.signTypedData(sampleDomain(chainId, marketAddress), sampleTypes, request);
   await assert.rejects(service.sample({ ...request, signature: wrong }), /measurement operator/);
-  await service.sample({ ...request, signature: valid });
+  const legacy = await signer.signTypedData(sampleDomain(chainId, marketAddress, 'CapacityRights'), sampleTypes, request);
+  await service.sample({ ...request, signature: legacy });
   await assert.rejects(service.sample({ ...request, signature: valid }), /already used/);
   advance(1000);
   await assert.rejects(service.sample({ ...request, signature: valid }), /scheduled interval/);
@@ -79,7 +81,7 @@ test('verifier-only sample tokens are bound to the market, interval and nonce', 
 
 test('a verifier signs actual samples, preserves identical receipts across restarts, and accounts for an unavailable interval', async t => {
   const { service, opts, sleep } = setup();
-  const artifactDir = await mkdtemp(join(tmpdir(), 'capacity-measurements-'));
+  const artifactDir = await mkdtemp(join(tmpdir(), 'vowshift-measurements-'));
   t.after(() => rm(artifactDir, { force: true, recursive: true }));
   let calls = 0;
   const sample = async request => {
@@ -134,4 +136,21 @@ test('provider HTTP routes serve offers, authorized work, and verifier sampling'
   assert.ok(activated.credential);
   const result = await measureSlot({ ...opts, slotId: 1, signer, sleep, sample: createHttpSampler(endpoint) });
   assert.equal(result.report.measuredAvailability, 10_000);
+});
+
+
+test('verifier measures the renamed service while committing to the original signed endpoint', async t => {
+  const { slot, opts, service, sleep } = setup();
+  slot.providerEndpoint = originalStudioOrigin + '/provider';
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push(String(url));
+    return Response.json(await service.sample(JSON.parse(options.body)));
+  });
+  const measure = endpoint => measureSlot({ ...opts, slotId: 1, signer, sleep, sample: createHttpSampler(endpoint) });
+  await assert.rejects(measure(publicStudioOrigin + '/provider-v2'), /differs from signed/);
+  const result = await measure(slot.providerEndpoint);
+  assert.deepEqual(calls, Array(2).fill(publicStudioOrigin + '/provider/measurements/sample'));
+  assert.equal(result.artifact.providerEndpoint, slot.providerEndpoint);
+  assert.equal(result.report.measuredAvailability, 10000);
 });

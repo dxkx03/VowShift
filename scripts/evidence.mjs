@@ -2,7 +2,11 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFile
 import { resolve, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
-export const stateRoot = resolve(process.env.CAPACITY_DATA_DIR || '.capacity-rights');
+import { projectSetting } from '../packages/shared/config.mjs';
+
+// Reuse the original directory on upgrades because it holds deployment journals and signing keys.
+const defaultState = existsSync('.vowshift') || !existsSync('.capacity-rights') ? '.vowshift' : '.capacity-rights';
+export const stateRoot = resolve(projectSetting('DATA_DIR') || defaultState);
 export const json = value => JSON.stringify(value, (_, x) => typeof x === 'bigint' ? x.toString() : x, 2);
 const runsDir = join(stateRoot, 'runs');
 export const validRunId = id => /^[0-9]{13}-[a-f0-9]{8}$/.test(id);

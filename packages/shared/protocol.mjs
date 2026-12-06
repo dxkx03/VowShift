@@ -21,8 +21,8 @@ export const reportTypes = {
   ]),
 };
 
-export function marketDomain(chainId, marketAddress) {
-  return { name: 'CapacityRights', version: '1', chainId, verifyingContract: marketAddress };
+export function marketDomain(chainId, marketAddress, name = 'Vowshift') {
+  return { name, version: '1', chainId, verifyingContract: marketAddress };
 }
 
 export function offerTermsHash(offer) {
