@@ -15,7 +15,7 @@ Choose a scene and use **Reserve for 12 RSC**. The **Your reservation** panel fo
 
 The test HBAR buyer and quote desk are team-operated. The studio uses a finite test HBAR budget and test ETH gas balance. A confirmed quote purchase and a funded reservation are separate network confirmations. Use the same tab to resume a pending reservation and reuse the original payment. A funded slot is open for 45 minutes. **Fast studio** uses offline demo credits for rehearsal.
 
-For a local preview, run `npm ci` and `npm start`. Use `npm start -- --sepolia` to run the local interface against the hosted studio and its gas sponsor. The deal room contains a separate recorded TCR reservation, including its governed funding and benchmark. [Judge walkthrough](DEMO.md) · [Hosted runtime](apps/hosted/README.md)
+For a local preview, run `npm ci` and `npm start`. Use `npm start -- --sepolia` to run the local interface against the hosted studio and its gas sponsor. The deal room contains a separate recorded TCR reservation, including its governed funding and benchmark. [Hosted runtime](apps/hosted/README.md)
 
 ## Run a reservation
 
