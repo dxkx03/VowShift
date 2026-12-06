@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#131612" />
+    <meta
+      name="description"
+      content="Book a render slot, trade its access pass and turn real compute into a finished set of frames."
+    />
+    <title>Render studio · Capacity Rights</title>
+    <link rel="stylesheet" href="/studio.css" />
+    <script type="module" src="/studio.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#controls">Skip to studio controls</a>
+    <header class="masthead">
+      <div class="shell mast-inner">
+        <a class="brand" href="/" aria-label="Capacity Rights home"
+          ><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Capacity Rights</a
+        >
+        <nav aria-label="Workspace">
+          <a class="active-nav" href="/studio" aria-current="page">Render studio</a
+          ><a href="/evidence">Sepolia deal <span aria-hidden="true">↗</span></a>
+        </nav>
+      </div>
+    </header>
+    <main class="shell" id="studio">
+      <div class="intro">
+        <div>
+          <h1>Render studio<span>.</span></h1>
+          <p>Choose a scene, sell its compute slot, and see whose pass can render it.</p>
+        </div>
+        <div class="session-kind"><i aria-hidden="true"></i> Demo credits · No wallet required</div>
+      </div>
+      <div class="workbench">
+        <section class="viewer panel" id="viewer" aria-labelledby="viewport-title">
+          <div class="viewport-bar">
+            <div class="panel-label" id="viewport-title">
+              <span class="view-icon" aria-hidden="true"></span> Render viewport
+            </div>
+            <div class="view-actions">
+              <span id="view-mode">Scene preview</span
+              ><button
+                class="icon-button"
+                type="button"
+                data-action="fullscreen"
+                title="Expand viewport"
+                aria-label="Expand viewport"
+              >
+                <span class="expand-icon" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+          <div id="screen" class="screen" role="group" aria-label="Artwork viewport">
+            <img
+              id="artwork"
+              src="/studio-orbit.png"
+              alt="Jade orbit scene preview"
+              width="640"
+              height="400"
+              draggable="false"
+            /><span class="turn-hint" id="turn-hint">Drag to turn</span>
+            <div class="screen-caption">
+              <div class="caption-kicker" id="caption-kicker">Selected scene</div>
+              <h2 id="art-title">Jade orbit</h2>
+            </div>
+            <span class="screen-progress" id="screen-progress" hidden></span>
+          </div>
+          <div class="monitor-footer">
+            <span id="frame-status" class="monitor-status"><i aria-hidden="true"></i>Preview ready</span
+            ><button class="subtle-button" type="button" data-action="vary" id="vary-button">
+              <span class="shuffle-icon" aria-hidden="true">⤨</span> Vary the view</button
+            ><button class="subtle-button" type="button" data-action="download" id="download-button" hidden>
+              Download PNG <span aria-hidden="true">↓</span>
+            </button>
+          </div>
+        </section>
+        <aside class="console panel" id="controls" aria-labelledby="control-title" tabindex="-1">
+          <div class="console-top">
+            <span class="panel-label"><span class="control-icon" aria-hidden="true"></span> Session controls</span
+            ><span class="mono stage-count" id="stage-count">01 / 04</span>
+          </div>
+          <ol class="steps" aria-label="Session progress" id="steps"></ol>
+          <div id="action-panel" class="action-panel">
+            <h2 id="control-title">Reserve the slot</h2>
+            <p>Reserve a spot on the render worker as Buyer A.</p>
+          </div>
+          <div id="problem" class="problem" role="alert" hidden></div>
+          <div id="action-buttons" class="action-buttons">
+            <noscript>Enable JavaScript to operate the render studio.</noscript>
+          </div>
+          <div id="credit-drawer"></div>
+        </aside>
+        <section id="media-tray" class="media-tray" aria-label="Scene library"></section>
+      </div>
+      <div class="studio-foot">
+        <span>Studio sessions use demo credits and a live CPU renderer.</span
+        ><a href="/evidence">Explore the verified testnet deal <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="mobile-controls" id="mobile-controls" hidden>
+        <a href="#controls">Controls</a
+        ><button type="button" class="primary" data-action="advance" id="mobile-primary"></button>
+      </div>
+      <p id="announcer" class="sr-only" role="status" aria-live="polite"></p>
+    </main>
+  </body>
+</html>
