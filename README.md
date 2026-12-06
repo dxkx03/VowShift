@@ -1,4 +1,4 @@
-# Capacity Rights
+# VowShift
 
 A buyer can resell a time-bound compute reservation before it starts. The new owner gets the workload credential and becomes the beneficiary of a capped, prefunded performance bond. A verifier measures the agreed workload, signs the readings, and anyone can submit the report to escrow for settlement.
 
