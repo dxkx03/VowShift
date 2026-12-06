@@ -2,7 +2,7 @@
 
 A buyer can resell a time-bound compute reservation before it starts. The new owner gets the workload credential and becomes the beneficiary of a capped, prefunded performance bond. A verifier measures the agreed workload, signs the readings, and anyone can submit the report to escrow for settlement.
 
-[Watch the narrated laptop and phone demo and try a fresh reservation](https://vowshift.vercel.app/studio?network=sepolia#demo) · [Sepolia deal room](https://vowshift.vercel.app/evidence) · [Judge walkthrough](DEMO.md) · [Deployment evidence](DEPLOYMENTS.md)
+[Try it Out!](https://vowshift.vercel.app/studio?network=sepolia#demo) · [Sepolia deal room](https://vowshift.vercel.app/evidence) · [Deployment evidence](DEPLOYMENTS.md)
 
 ## Try the live studio
 
