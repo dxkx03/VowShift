@@ -1,0 +1,38 @@
+{
+  "name": "capacity-rights",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "compile": "node scripts/compile.mjs",
+    "demo": "node scripts/demo.mjs",
+    "start": "node --env-file-if-exists=.env scripts/serve.mjs",
+    "test": "node --test test/*.mjs",
+    "demo:testnet": "node --env-file-if-exists=.env scripts/demo.mjs --testnet",
+    "verify": "node --env-file-if-exists=.env scripts/verify.mjs",
+    "governance": "node --env-file-if-exists=.env scripts/governance.mjs",
+    "setup:testnet": "node scripts/setup-testnet.mjs",
+    "build:hosted": "node scripts/build-hosted.mjs"
+  },
+  "dependencies": {
+    "@bloxchain/contracts": "^2.0.0",
+    "@bloxchain/sdk": "^2.0.2",
+    "@openzeppelin/contracts": "^5.4.0",
+    "@x402/core": "^2.33.0",
+    "@x402/express": "^2.33.0",
+    "@x402/fetch": "^2.33.0",
+    "@x402/hedera": "^2.33.0",
+    "ethers": "^6.17.0",
+    "express": "^5.3.0",
+    "ganache": "^7.9.2",
+    "solc": "^0.8.30",
+    "viem": "^2.58.10"
+  },
+  "devDependencies": {
+    "@foundry-rs/anvil": "^1.7.1",
+    "esbuild": "^0.28.2"
+  }
+}

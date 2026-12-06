@@ -1,0 +1,68 @@
+# Capacity Rights
+
+A buyer can resell a time-bound compute reservation before it starts. The new owner gets the workload credential and becomes the beneficiary of a capped, prefunded performance bond. A verifier measures the agreed workload, signs the readings, and anyone can submit the report to escrow for settlement.
+
+[Try the render studio](https://capacity-rights-deal-room.cherryhen515.chatgpt.site/) · [Sepolia deal room](https://capacity-rights-deal-room.cherryhen515.chatgpt.site/evidence) · [Judge walkthrough](DEMO.md) · [Deployment evidence](DEPLOYMENTS.md)
+
+## Try the live studio
+
+Choose a scene and drag the artwork to change its pose. Reserve its slot as Buyer A and see the worker return a proof frame. Transfer the slot on one screen, or invite someone to accept it as Buyer B in another browser. Try A’s old pass after the sale. Use B’s pass to render a four-frame sequence and download a PNG. Choosing the congested queue adds a real wait to alternating frames. When the job finishes, settle the eight-credit bond against the measured delivery.
+
+Each visitor operates a private session with studio credits. The hosted Worker enforces ownership and saves the session in R2. The public Sepolia deal room shows the separately executed smart-contract reservation. To run the studio locally, use `npm ci`, then `npm start` and open the printed address.
+
+## Run a reservation
+
+Use Node.js 22.13 or later and npm. The default run issues disposable test credits, lists four independently bonded slots, compares signed offers, executes a two-wallet resale, revokes the former owner's access, measures the controlled endpoint over HTTP and settles on a local EVM. Each run creates fresh role keys and records its own receipts.
+
+```sh
+npm ci
+npm test
+npm run demo
+npm run verify
+npm start
+```
+
+Open [the local evidence dashboard](http://127.0.0.1:4173/evidence). A fresh checkout starts with an empty deal room. The local run button can produce new evidence. Each run's public snapshot and local chain database are under the ignored `.capacity-rights/runs/` directory. `npm run verify -- <run-id>` independently checks the chain receipts, original signed offers, report signature, raw sample hash and balance changes at settlement.
+
+To exercise the full Bloxchain path locally, use `npm run demo -- --governed` and then `npm run verify`. This starts an Osaka-compatible Anvil node, deploys the published Bloxchain libraries and factory, mints a governed Account and locks each slot's bond through that Account. The Account's disallowed transaction produces a mined rejection. Its saved state can be reopened for verification. `npm run governance` runs a standalone policy proof.
+
+On a Mac with Apple Intelligence and the Swift Foundation Models framework available, `CAPACITY_MODEL=apple npm run demo -- --governed` lets the on-device model choose among eligible signed offers. The run records the selection mode, rationale and verified economics. A deterministic policy handles an unavailable model. The agent also supports a locally running Ollama model through `OLLAMA_MODEL`.
+
+## Run on a public testnet
+
+1. Run `npm run setup:testnet` in a fresh checkout. It creates a private, git-ignored `.env` with disposable roles, prints the public faucet recipient and preserves any existing configured file. Fund that address with **Ethereum Sepolia** test ETH. The demo allocates gas to its buyer wallets, and to a broadcaster when governance is enabled. [Sepolia faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia)
+2. Run `npm run demo:testnet` for direct provider funding and a locally operated HTTP provider. It deploys the test token, market and escrow on the selected testnet, signs the terms, waits through the real slot, and prints the result. Keep the process running through settlement. `--hour-slots` selects one-hour windows instead of the shortened demo.
+3. Use `npm run demo:testnet -- --governed --hosted` for governed funding, ENS-based discovery and the publicly accessible controlled endpoint. This mode also requires registered provider/verifier names, the project Site origin and its private ingestion token. The provider/verifier records must correspond to the configured signing addresses. The Site uses its own protected storage for short-lived access tokens. The verifier's signing key stays with its operator. [Namespace and RFQ setup](services/agent/README.md) · [Hosted runtime](apps/hosted/README.md)
+4. Use `npm run verify -- <run-id>` with an RPC for the same chain. Keep sufficient testnet gas for deployments and multiple blocks of confirmation. Each `demo` invocation creates a new market. Use the existing-market seed and service commands below when extending an existing installation.
+
+Only Ethereum Sepolia and Base Sepolia are enabled for public EVM writes. The market, payment token, governed Account and escrow must share a chain. ENS lookups use Ethereum Sepolia. A Hedera evaluation pays for a service and its input. Its receipt carries the selected EVM deal ID.
+
+To repeat the Hedera demonstration, use `node services/agent/demo-wallets.mjs` to display the testnet buyer's funding address. After funding, run `node --env-file=.env services/agent/demo-trade.mjs` against a recorded Sepolia offer set. The team buyer purchases an evaluation for 0.01 test HBAR and the service spends 0.003 test HBAR on its input. The agent documentation covers setup and independent verification. [Hedera setup](services/agent/README.md)
+
+## Components
+
+| Component | Entry point | Responsibility |
+| --- | --- | --- |
+| Contracts | `contracts/ReservationMarket.sol`, `contracts/BondEscrow.sol` | Signed listings, full per-slot allocation, ERC-721 rights, primary and secondary payment, immutable beneficiary, verifier settlement and timeout fallback. |
+| Provider | `services/provider/` | Wallet challenge, credential activation, holder/version check on each job, controlled SHA-256 workload and verifier-authenticated samples. |
+| Verifier | `services/verifier/` | Fixed sampling schedule, hash-checked results, raw artifact and signed EIP-712 report. |
+| Procurement | `services/agent/` | ENS discovery, signature and constraint checks, offer ranking, optional model selection, bounded payments and replay-safe RFQ receipts. |
+| Governance | `services/governance/` | Official Bloxchain Account, target and selector policies, signed actions and an inspectable onchain rejection. |
+| Dashboard | `apps/web/`, `apps/hosted/` | Deal timeline, signed offers, raw measurements, payout arithmetic, roles and agent ledger. |
+| Evidence | `scripts/demo.mjs`, `scripts/verify.mjs` | Capture public artifacts as actions occur and validate them independently against the chain. |
+
+For an existing testnet market, `node --env-file=.env scripts/seed.mjs` signs and funds new future slots. Use `--prepare-only` for signed intents for a governed funder, and `--resume <batch-id>` after interruption. To operate the Node implementation behind HTTPS, run `node --env-file=.env scripts/services.mjs provider` and `node --env-file=.env scripts/services.mjs verifier` in separate processes. The provider uses read-only RPC. Pass `CAPACITY_RUN_ID` or the explicit market, provider and verifier addresses to select the deployment.
+
+## Economics and trust
+
+The test payment token is TCR with six decimals. A primary sale pays the provider. On resale, B pays A atomically. At the slot's start all transfer paths freeze. Escrow pays the holder at that point and refunds the balance to the original bond funder. If the funded principal is a governed Account, its refund returns to that Account.
+
+```text
+q      = min(1, throughput / throughputThreshold) × availability
+payout = min(fundedBond, floor(primaryPrice × (1 − q)))
+refund = fundedBond − payout
+```
+
+The contract keeps integer precision until the final payout calculation and floors in the token's smallest unit. The signed availability target is displayed alongside actual availability. A missed reporting deadline pays the full bond once. With primary price 12 TCR, bond 8 TCR and quality 0.70, the holder receives 3.60 TCR and the funder receives 4.40 TCR.
+
+The demo provider serves a controlled CPU job. The two operator roles have separate signing keys and the team controls both. The verifier can misreport delivery, so the evidence contains its signed report and the raw observations. TCR and testnet gas are test assets. A buyer's recorded test payment from a team wallet counts as demo activity. External revenue requires an independently controlled paying customer.
